@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "MilkBee",
+    "slug": "milkbee",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/milkbee-icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/milkbee-adaptive-icon.png"
+      },
+      "icon": "./assets/milkbee-icon.png",
+      "package": "com.milkbee.delivery"
+    },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/milkbee-logo.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "MilkBee uses your precise location when you share your delivery route.",
+          "locationAlwaysAndWhenInUsePermission": "MilkBee shares your van’s location during an active route, including while the screen is locked.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      "expo-font"
+    ],
+    "scheme": "milkbee"
+  }
+}
