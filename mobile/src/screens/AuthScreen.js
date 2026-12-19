@@ -1,0 +1,517 @@
+// mobile/src/screens/AuthScreen.js
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+  ActivityIndicator
+} from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { ScreenHeader } from '../components/Storefront';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Colors } from '../theme/colors';
+import { useAuth } from '../context/AuthContext';
+import DeliveryWindows, { useDeliveryWindows } from '../components/DeliveryWindows';
+
+import { staffDestination as validateStaffDestination } from '../components/StaffScreen';
+
+export default function AuthScreen() {
+  const params = useLocalSearchParams();
+  const { login, register } = useAuth();
+  const staffDestination = validateStaffDestination(params.next);
+  const [isRegisterMode, setIsRegisterMode] = useState(!staffDestination && params.register === 'true');
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  // Form Fields
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [city, setCity] = useState('Hyderabad');
+  const [pincode, setPincode] = useState('');
+  const [referralCode, setReferralCode] = useState(typeof params.ref === 'string' ? params.ref.slice(0, 80) : '');
+  const [deliverySlot, setDeliverySlot] = useState('');
+  const windows = useDeliveryWindows(deliverySlot);
+
+  const handleSubmit = async () => {
+    setErrorMessage('');
+    setSuccessMessage('');
+
+    if (!email.trim() || !password) {
+      setErrorMessage('Please enter both your email address and password.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (isRegisterMode) {
+        if (!fullName.trim() || !phone.trim()) {
+          setErrorMessage('Please provide your full name and 10-digit mobile number.');
+          setSubmitting(false);
+          return;
+        }
+
+        const res = await register({
+          email: email.trim(),
+          password,
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
+          city: city.trim(),
+          pincode: pincode.trim(),
+          deliverySlot: windows.selected?.id,
+          referralCode: referralCode.trim()
+        });
+
+        if (res.confirmationRequired) {
+          setIsRegisterMode(false);
+          setSuccessMessage(res.message || 'Account created! Please sign in with your credentials.');
+        } else {
+          if (router.canGoBack()) {
+            router.back();
+          } else {
+            router.navigate('/');
+          }
+        }
+      } else {
+        const result = await login(email.trim(), password);
+        const role = result.profile?.role;
+        if (role === 'admin' || role === 'courier') {
+          const courierDestination = staffDestination?.split('?')[0] === '/courier' ? staffDestination : '/courier';
+          router.replace(role === 'admin' ? staffDestination || '/admin' : courierDestination);
+        } else if (staffDestination) {
+          router.replace(staffDestination);
+        } else if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.navigate('/');
+        }
+      }
+    } catch (err) {
+      const raw = err.message || '';
+      if (raw.toLowerCase().includes('invalid login credentials')) {
+        setErrorMessage('The email or password is incorrect.');
+      } else {
+        setErrorMessage(raw || 'Unable to authenticate. Please check your connection and credentials.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScreenHeader title={isRegisterMode ? 'Create your account' : staffDestination ? 'Staff sign in' : 'Sign in to MilkBee'}
+        subtitle={staffDestination ? 'Access your MilkBee workspace' : 'Manage your orders, plans and rewards'}
+        onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Mode Switcher Tabs */}
+        {!staffDestination ? <View style={styles.tabContainer}>
+          <TouchableOpacity
+            style={[styles.tab, !isRegisterMode && styles.tabActive]}
+            onPress={() => {
+              setIsRegisterMode(false);
+              setErrorMessage('');
+              setSuccessMessage('');
+            }}
+            activeOpacity={0.8}
+          >
+            <Text style={[styles.tabText, !isRegisterMode && styles.tabTextActive]}>
+              Sign In
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.tab, isRegisterMode && styles.tabActive]}
+            onPress={() => {
+              setIsRegisterMode(true);
+              setErrorMessage('');
+              setSuccessMessage('');
+            }}
+            activeOpacity={0.8}
+          >
+            <View style={styles.tabBadge}>
+              <Text style={styles.tabBadgeText}>+50 COINS</Text>
+            </View>
+            <Text style={[styles.tabText, isRegisterMode && styles.tabTextActive]}>
+              Create account
+            </Text>
+          </TouchableOpacity>
+        </View> : null}
+
+        {/* Form Container */}
+        <View style={styles.formCard}>
+          {/* Error Banner */}
+          {errorMessage ? (
+            <View style={styles.errorBanner}>
+              <Ionicons name="alert-circle" size={18} color={Colors.terracotta} style={{ marginTop: 1 }} />
+              <Text style={styles.errorText}>{errorMessage}</Text>
+              <TouchableOpacity onPress={() => setErrorMessage('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Ionicons name="close" size={16} color={Colors.terracotta} />
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {/* Success Banner */}
+          {successMessage ? (
+            <View style={styles.successBanner}>
+              <Ionicons name="checkmark-circle" size={18} color={Colors.pastureDark} style={{ marginTop: 1 }} />
+              <Text style={styles.successText}>{successMessage}</Text>
+              <TouchableOpacity onPress={() => setSuccessMessage('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <Ionicons name="close" size={16} color={Colors.pastureDark} />
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {isRegisterMode && (
+            <View style={styles.bonusCallout}>
+              <Ionicons name="medal" size={20} color={Colors.amber} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.bonusTitle}>50 welcome coins</Text>
+                <Text style={styles.bonusDesc}>
+                  Use your welcome coins for discounts on future deliveries.
+                </Text>
+              </View>
+            </View>
+          )}
+
+          {/* Email */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>EMAIL ADDRESS</Text>
+            <TextInput
+              style={styles.input}
+              value={email}
+              onChangeText={(text) => {
+                setEmail(text);
+                if (errorMessage) setErrorMessage('');
+              }}
+              placeholder="e.g. aditi@jubileehills.in"
+              placeholderTextColor={Colors.textMuted}
+              autoCapitalize="none"
+              keyboardType="email-address"
+            />
+          </View>
+
+          {/* Password */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>PASSWORD</Text>
+            <View style={styles.passwordRow}>
+              <TextInput
+                style={styles.passwordInput}
+                value={password}
+                onChangeText={(text) => {
+                  setPassword(text);
+                  if (errorMessage) setErrorMessage('');
+                }}
+                placeholder="••••••••••••"
+                placeholderTextColor={Colors.textMuted}
+                secureTextEntry={!showPassword}
+              />
+              <TouchableOpacity
+                style={styles.eyeBtn}
+                onPress={() => setShowPassword(prev => !prev)}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                activeOpacity={0.7}
+              >
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={19}
+                  color={Colors.textSecondary}
+                />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {isRegisterMode && (
+            <>
+              {/* Full Name */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>FULL NAME</Text>
+                <TextInput
+                  style={styles.input}
+                  value={fullName}
+                  onChangeText={(text) => {
+                    setFullName(text);
+                    if (errorMessage) setErrorMessage('');
+                  }}
+                  placeholder="e.g. Aditi Sharma"
+                  placeholderTextColor={Colors.textMuted}
+                />
+              </View>
+
+              {/* Mobile Phone */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>10-DIGIT MOBILE NUMBER</Text>
+                <TextInput
+                  style={styles.input}
+                  value={phone}
+                  onChangeText={(text) => {
+                    setPhone(text);
+                    if (errorMessage) setErrorMessage('');
+                  }}
+                  placeholder="9849012345"
+                  placeholderTextColor={Colors.textMuted}
+                  keyboardType="phone-pad"
+                />
+              </View>
+
+              {/* Doorstep Address */}
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>DOORSTEP DELIVERY ADDRESS</Text>
+                <TextInput
+                  style={[styles.input, { minHeight: 60 }]}
+                  value={address}
+                  onChangeText={setAddress}
+                  placeholder="Villa / Flat number, Community name"
+                  placeholderTextColor={Colors.textMuted}
+                  multiline
+                />
+              </View>
+
+              {/* City & Pincode */}
+              <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
+                <View style={{ flex: 1.2 }}>
+                  <Text style={styles.label}>CITY</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={city}
+                    onChangeText={setCity}
+                    placeholder="Hyderabad"
+                    placeholderTextColor={Colors.textMuted}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.label}>PINCODE</Text>
+                  <TextInput
+                    style={styles.input}
+                    value={pincode}
+                    onChangeText={setPincode}
+                    placeholder="500033"
+                    placeholderTextColor={Colors.textMuted}
+                    keyboardType="number-pad"
+                  />
+                </View>
+              <View style={styles.inputGroup}>
+                <Text style={styles.label}>REFERRAL CODE (OPTIONAL)</Text>
+                <TextInput style={styles.input} value={referralCode} onChangeText={setReferralCode}
+                  autoCapitalize="characters" maxLength={80} placeholder="Referral code" />
+              </View>
+              </View>
+
+              {/* Delivery Window */}
+              <Text style={styles.label}>PREFERRED MORNING WINDOW</Text>
+              <DeliveryWindows windows={windows} onChange={setDeliverySlot} disabled={submitting} />
+            </>
+          )}
+
+          {/* Submit Button */}
+          <TouchableOpacity
+            style={[styles.submitBtn, submitting && { opacity: 0.7 }]}
+            onPress={handleSubmit}
+            disabled={submitting || (isRegisterMode && (!windows.selected || !!windows.error))}
+            activeOpacity={0.85}
+          >
+            {submitting ? (
+              <ActivityIndicator color={Colors.white} />
+            ) : (
+              <>
+                <Text style={styles.submitBtnText}>
+                  {isRegisterMode ? 'Claim Founding Membership (+50 Coins)' : 'Sign In to Account'}
+                </Text>
+                <Ionicons name="arrow-forward" size={16} color={Colors.white} />
+              </>
+            )}
+          </TouchableOpacity>
+
+        </View>
+
+        {/* Footer Guarantee */}
+        <View style={styles.footerNote}>
+          <Text style={styles.footerText}>MilkBee · Single-Origin Raw Estate Dairy</Text>
+          <Text style={styles.footerSub}>Doorstep cold delivery across Jubilee Hills & Madhapur</Text>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: Colors.canvas,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    width: '100%',
+    maxWidth: 620,
+    alignSelf: 'center',
+    padding: 16,
+    paddingBottom: 40,
+  },
+  tabContainer: {
+    flexDirection: 'row',
+    backgroundColor: Colors.surfaceSubtle,
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: Colors.surfaceBorder,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderRadius: 8,
+    position: 'relative',
+  },
+  tabActive: {
+    backgroundColor: Colors.primary,
+  },
+  tabText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: Colors.textSecondary,
+  },
+  tabTextActive: {
+    color: Colors.white,
+  },
+  tabBadge: {
+    position: 'absolute',
+    top: -6,
+    right: 8,
+    backgroundColor: Colors.amberLight,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  tabBadgeText: {
+    fontSize: 7.5,
+    fontWeight: '800',
+    color: Colors.primaryDark,
+    letterSpacing: 0.5,
+  },
+  statusBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: Colors.pastureSoft,
+    borderWidth: 1,
+    borderColor: Colors.pastureBorder,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginBottom: 14,
+  },
+  statusText: {
+    fontSize: 11,
+    color: Colors.pastureDark,
+    fontWeight: '700',
+    flex: 1,
+  },
+  formCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.surfaceBorder,
+    padding: 18,
+    marginBottom: 16,
+    elevation: 2,
+    shadowColor: Colors.primaryDark,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+  },
+  bonusCallout: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    backgroundColor: Colors.amberSoft,
+    borderRadius: 10,
+    padding: 14,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: Colors.amberBorder,
+  },
+  bonusTitle: {
+    fontSize: 12.5,
+    fontWeight: '800',
+    color: Colors.amberDark,
+    marginBottom: 2,
+  },
+  bonusDesc: {
+    fontSize: 11,
+    lineHeight: 16,
+    color: Colors.textSecondary,
+  },
+  inputGroup: {
+    marginBottom: 14,
+  },
+  label: {
+    fontSize: 9,
+    letterSpacing: 0.9,
+    fontWeight: '800',
+    color: Colors.textSecondary,
+    marginBottom: 6,
+    textTransform: 'uppercase',
+  },
+  input: {
+    backgroundColor: Colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: Colors.surfaceBorder,
+    borderRadius: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: Colors.primary,
+  },
+  submitBtn: {
+    backgroundColor: Colors.primary,
+    paddingVertical: 14,
+    borderRadius: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 6,
+  },
+  submitBtnText: {
+    color: Colors.white,
+    fontSize: 13.5,
+    fontWeight: '700',
+  },
+  footerNote: {
+    alignItems: 'center',
+    paddingVertical: 14,
+  },
+  footerText: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    fontWeight: '600',
+  },
+  footerSub: {
+    fontSize: 9.5,
+    color: Colors.textMuted,
+    marginTop: 2,
+    textAlign: 'center',
+  },
+});
