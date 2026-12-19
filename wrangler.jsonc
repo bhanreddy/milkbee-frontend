@@ -1,0 +1,14 @@
+{
+  "name": "milkbee-frontend",
+  "main": "./src/worker.js",
+  "compatibility_date": "2026-11-28",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": ["/", "/api", "/api/*"]
+  },
+  "vars": {
+    "CATALYST_ORIGIN": "https://milkbee-api-50048226963.development.catalystappsail.in"
+  }
+}
