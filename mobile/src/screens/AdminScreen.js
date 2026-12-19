@@ -17,7 +17,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { photoSource, deliveryLabel, money } from '../components/Storefront';
 import { AdminBadge, AdminButton as StoreButton, AdminEmpty, AdminLoading, AdminNotice, AdminPage, useAdminLayout } from '../components/AdminUI';
 import { AdminColors as C } from '../theme/adminDesign';
-import { Feedback } from '../components/ManagementControls';
+import { Feedback, Pager } from '../components/ManagementControls';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Colors } from '../theme/colors';
@@ -35,6 +35,9 @@ const pageInfo = {
   zones: ['Delivery zones', 'Review coverage, van assignments, and the print-ready dispatch map.'],
   storefront: ['Showcase cards', 'Manage the product cards featured on the customer home screen.']
 };
+
+const manifestPageSize = 20;
+const collectionLabels = { due: 'Cash due', paid: 'Cash collected' };
 
 const statusInfo = {
   all: ['All', 'quiet'], unassigned: ['Unassigned', 'warning'], pending: ['Pending', 'warning'],
@@ -183,17 +186,21 @@ const THEME_OPTIONS = [
 export default function AdminScreen({ section }) {
   const insets = useSafeAreaInsets();
   const { contentWidth } = useAdminLayout();
-  const { day: targetDay, status, stop } = useLocalSearchParams();
+  const { day: targetDay, status, stop, collection } = useLocalSearchParams();
   const day = targetDay === '1' ? 1 : 0;
   const date = deliveryDate(day);
   const manifestStatus = typeof status === 'string' && Object.hasOwn(statusInfo, status) ? status : 'all';
+  const collectionFilter = typeof collection === 'string' && Object.hasOwn(collectionLabels, collection) ? collection : '';
   const [manifestQuery, setManifestQuery] = useState('');
+  const [manifestPagination, setManifestPagination] = useState(null);
   const [title, detail] = pageInfo[section];
   const [assigningStop, setAssigningStop] = useState(null);
   const [savingAssignment, setSavingAssignment] = useState(false);
   const [assignmentError, setAssignmentError] = useState('');
   const saveAssignmentLock = useRef(false);
   const loadVersion = useRef(0);
+  const pageScroll = useRef(null);
+  const manifestPosition = useRef(0);
   const { profile } = useAuth();
 
   const [metrics, setMetrics] = useState(null);
@@ -390,13 +397,26 @@ export default function AdminScreen({ section }) {
   const dateReady = (section === 'manifest' ? manifestDate : mapData?.date) === date && !loadError;
   const assignmentDrivers = (section === 'manifest' ? manifestDrivers : mapData?.drivers?.filter(driver => driver.active)) || [];
   const query = manifestQuery.trim().toLowerCase();
+  const filterKey = JSON.stringify([date, query, manifestStatus, stop, collectionFilter]);
   const visibleManifest = dateReady ? manifest.filter(item => {
     if (stop && item.id !== stop) return false;
     if (manifestStatus === 'unassigned' && (item.statusCode !== 'pending' || item.driverId)) return false;
     if (!['unassigned', 'all', item.statusCode].includes(manifestStatus)) return false;
-    return !query || [item.sourceId, item.recipient, item.address, item.van, item.product]
+    if (collectionFilter && (!item.isCOD || (item.codCollected || item.statusCode === 'delivered' ? 'paid' : 'due') !== collectionFilter)) return false;
+    return !query || [item.sourceId, item.recipient, item.phone, item.address, item.zone, item.van, item.assignedDriver, item.product]
       .some(value => String(value ?? '').toLowerCase().includes(query));
   }) : [];
+
+  const tableLayout = contentWidth >= 850;
+  const lastPage = Math.max(1, Math.ceil(visibleManifest.length / manifestPageSize));
+  const page = manifestPagination?.key === filterKey ? Math.min(manifestPagination.page, lastPage) : 1;
+  const firstStop = (page - 1) * manifestPageSize;
+  const pageStops = visibleManifest.slice(firstStop, firstStop + manifestPageSize);
+  const resetManifest = () => {
+    setManifestQuery('');
+    setManifestPagination(null);
+    router.setParams({ status: 'all', stop: '', collection: '' });
+  };
 
   const actions = section === 'fleet' ? null : <>
     {section === 'zones' ? <StoreButton icon="print-outline" label="Print blueprint"
@@ -406,12 +426,12 @@ export default function AdminScreen({ section }) {
 
   return (
     <View style={styles.container}>
-      <AdminPage title={title} detail={detail} actions={actions}
+      <AdminPage title={title} detail={detail} actions={actions} scrollRef={pageScroll}
         refreshControl={section === 'fleet' ? undefined : <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={C.forest} />}>
         <Feedback {...feedback} />
         {section === 'fleet' ? <DeliveryTracking key={profile?.id || 'demo'} dispatch /> : null}
 
-        {section !== 'fleet' && loading ? <AdminLoading label="Loading dispatch" /> : null}
+        {section !== 'fleet' && loading ? <AdminLoading label={section === 'storefront' ? 'Loading showcase cards' : 'Loading dispatch'} /> : null}
         {section !== 'fleet' && loadError ? <AdminNotice message={loadError} onRetry={() => loadData()} /> : null}
 
         {section === 'manifest' || section === 'zones' ? <View style={styles.workspaceActions}>
@@ -828,7 +848,8 @@ export default function AdminScreen({ section }) {
         {/* =========================================================================
             SECTION 3: DAWN DISPATCH MANIFEST SHEET
             ========================================================================= */}
-        {section === 'manifest' && dateReady ? <View style={styles.manifestCard}>
+        {section === 'manifest' && dateReady ? <View style={styles.manifestCard}
+          onLayout={event => { manifestPosition.current = event.nativeEvent.layout.y; }}>
           <View style={styles.manifestHeader}>
             <Text accessibilityRole="header" style={styles.manifestTitle}>Scheduled stops</Text>
             <AdminBadge label={`${visibleManifest.length} of ${manifest.length}`} tone="success" />
@@ -836,7 +857,7 @@ export default function AdminScreen({ section }) {
           <View style={styles.manifestFilters}>
             <View style={styles.searchField}>
               <Ionicons name="search-outline" size={18} color={C.muted} />
-              <TextInput accessibilityLabel="Search delivery stops" placeholder="Search by name, address, product or van"
+              <TextInput accessibilityLabel="Search delivery stops" placeholder="Search recipient, address, product, or van"
                 placeholderTextColor={C.muted} maxLength={100} value={manifestQuery} onChangeText={setManifestQuery}
                 style={styles.searchInput} />
               {manifestQuery ? <StoreButton label="Clear delivery search" icon="close" iconOnly tone="ghost"
@@ -846,43 +867,64 @@ export default function AdminScreen({ section }) {
               {Object.entries(statusInfo).map(([key, [label]]) => <StoreButton key={key} label={label}
                 selected={manifestStatus === key} tone={manifestStatus === key ? 'primary' : 'light'}
                 onPress={() => router.setParams({ status: key, stop: '' })} />)}
-              {stop ? <StoreButton label="Show all stops" tone="ghost" icon="close" onPress={() => {
-                setManifestQuery('');
-                router.setParams({ status: 'all', stop: '' });
-              }} /> : null}
+            </View>
+            <View style={styles.workspaceActions}>
+              {Object.entries(collectionLabels).map(([key, label]) => <StoreButton key={key} label={label}
+                icon="wallet-outline" selected={collectionFilter === key} tone={collectionFilter === key ? 'primary' : 'ghost'}
+                onPress={() => router.setParams({ collection: collectionFilter === key ? '' : key, stop: '' })} />)}
+              {stop || manifestStatus !== 'all' || query || collectionFilter ?
+                <StoreButton label="Reset filters" tone="light" icon="close" onPress={resetManifest} /> : null}
             </View>
           </View>
-          {!visibleManifest.length ? <AdminEmpty icon="clipboard-outline" title="No matching stops"
-            detail={manifest.length ? 'Change the search or delivery status to see more stops.' : 'There are no deliveries scheduled for this date.'} /> : null}
-          {visibleManifest.map(item => {
+          {!visibleManifest.length ? <AdminEmpty icon="clipboard-outline"
+            title={manifest.length ? 'No matching stops' : 'No scheduled stops'}
+            detail={manifest.length ? 'Change the search or filters to see more stops.' : 'There are no deliveries scheduled for this date.'} /> : null}
+          {tableLayout && pageStops.length ? <View style={styles.manifestColumns}>
+            <Text style={[styles.stopCopy, styles.columnLabel]}>Recipient</Text>
+            <Text style={[styles.stopCopy, styles.columnLabel]}>Delivery</Text>
+            <Text style={[styles.stopCopy, styles.columnLabel]}>Status and route</Text>
+          </View> : null}
+          {pageStops.map(item => {
             const [label, tone] = item.statusCode === 'pending' && !item.driverId ? statusInfo.unassigned
               : statusInfo[item.statusCode] ?? [item.status, 'quiet'];
-            return <View key={item.id} style={styles.manifestRow}>
-              <View style={styles.rowTop}>
-                <View style={styles.stopCopy}>
+            const cashCollected = item.codCollected || item.statusCode === 'delivered';
+            return <View key={item.id} style={[styles.manifestRow, tableLayout && styles.manifestRowWide]}>
+              <View style={styles.stopCopy}>
+                <View style={styles.rowTop}>
                   <Text style={styles.recipientName}>{item.recipient}</Text>
-                  <Text style={styles.recipientAddress}>{item.address}</Text>
-                  <Text style={styles.recipientDriver}>{item.driverId ? `${item.assignedDriver} · ${item.van}` : 'Awaiting van assignment'}</Text>
+                  {!tableLayout ? <AdminBadge label={label} tone={tone} /> : null}
                 </View>
-                <AdminBadge label={label} tone={tone} />
+                <Text style={styles.recipientAddress}>{item.address}</Text>
+                {item.landmark ? <Text style={styles.dateLabel}>{item.landmark}</Text> : null}
+                <Text style={styles.recipientDriver}>{item.driverId ? `${item.assignedDriver} · ${item.van}` : 'No van assigned'}</Text>
               </View>
               <View style={styles.stopCopy}>
                 <Text style={styles.itemProduct}>{item.product} · {item.quantity}</Text>
-                <Text style={styles.dateLabel}>{item.slot}{item.isCOD ? ` · ${item.codCollected ? 'Paid' : `${money(item.amountDue)} COD`}` : ''}</Text>
-                {item.statusCode === 'issue' ? <Text style={styles.issueText}>{item.status}</Text> : null}
+                <Text style={styles.dateLabel}>{item.slot}{item.isCOD ? ` · ${cashCollected ? 'Paid' : `${money(item.amountDue)} COD`}` : ''}</Text>
                 {item.items?.map((pack, index) => <Text key={pack.variantId || index} style={styles.dateLabel}>
                   {pack.quantity} × {pack.name}{pack.label ? ` · ${pack.label}` : ''}
                 </Text>)}
               </View>
-              <View style={styles.workspaceActions}>
-                {item.statusCode === 'pending' ? <StoreButton tone={item.driverId ? 'light' : 'primary'} icon="swap-horizontal-outline"
-                  label={item.type === 'subscription' ? 'Assign subscription route' : 'Assign van'}
-                  onPress={() => { setAssignmentError(''); setAssigningStop(item); setAssigningZone(null); setShowAssignModal(true); }} /> : null}
-                {item.driverId ? <StoreButton tone="ghost" icon="navigate-outline" label="Open courier route"
-                  href={{ pathname: '/courier', params: { driverId: item.driverId, day: String(day) } }} /> : null}
+              <View style={styles.stopCopy}>
+                {tableLayout ? <AdminBadge label={label} tone={tone} /> : null}
+                {item.statusCode === 'issue' ? <Text style={styles.issueText}>{item.status}</Text> : null}
+                <View style={styles.workspaceActions}>
+                  {item.statusCode === 'pending' ? <StoreButton tone={item.driverId ? 'light' : 'primary'} icon="swap-horizontal-outline"
+                    label={item.type === 'subscription' ? 'Assign subscription route' : 'Assign van'}
+                    onPress={() => { setAssignmentError(''); setAssigningStop(item); setAssigningZone(null); setShowAssignModal(true); }} /> : null}
+                  {item.driverId ? <StoreButton tone="ghost" icon="navigate-outline" label="Open courier route"
+                    href={{ pathname: '/courier', params: { driverId: item.driverId, day: String(day) } }} /> : null}
+                </View>
               </View>
             </View>;
           })}
+          {lastPage > 1 ? <View style={styles.manifestFooter}>
+            <Text style={styles.dateLabel}>Showing {firstStop + 1}–{firstStop + pageStops.length} of {visibleManifest.length} stops</Text>
+            <Pager page={page} hasMore={page < lastPage} onChange={next => {
+              setManifestPagination({ key: filterKey, page: next });
+              pageScroll.current?.scrollTo({ y: manifestPosition.current, animated: false });
+            }} />
+          </View> : null}
         </View> : null}
       </AdminPage>
 
@@ -907,6 +949,8 @@ export default function AdminScreen({ section }) {
           ]}>
             <TouchableOpacity
               onPress={() => setShowBlueprintModal(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Close blueprint"
               style={styles.blueprintCloseBtn}
             >
               <Ionicons name="arrow-back" size={22} color={blueprintTheme === 'blueprint' ? Colors.white : Colors.primary} />
@@ -1176,7 +1220,8 @@ export default function AdminScreen({ section }) {
         onRequestClose={() => { if (!savingAssignment) setShowAssignModal(false); }}
       >
         <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
+          <ScrollView style={styles.modalCard} contentContainerStyle={[styles.modalCardContent, { paddingBottom: Math.max(insets.bottom + 16, 24) }]}
+            keyboardShouldPersistTaps="handled" accessibilityViewIsModal>
             <View style={styles.modalHeader}>
               <View>
                 <Text style={styles.modalTitle}>{assigningStop ? `Assign ${assigningStop.recipient}` : 'Assign delivery zone'}</Text>
@@ -1225,7 +1270,7 @@ export default function AdminScreen({ section }) {
                 onPress={() => handleAssign(driver.id)} />)}
             </View>
             <Feedback message={assignmentError} failure />
-          </View>
+          </ScrollView>
         </View>
       </Modal>
 
@@ -1949,6 +1994,10 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     gap: 10,
   },
+  manifestColumns: { flexDirection: 'row', gap: 18, padding: 12, backgroundColor: C.inset, borderRadius: 8 },
+  columnLabel: { color: C.muted, fontSize: 12, fontWeight: '700' },
+  manifestRowWide: { flexDirection: 'row', gap: 18, alignItems: 'flex-start', paddingHorizontal: 12 },
+  manifestFooter: { borderTopWidth: 1, borderColor: C.line, paddingTop: 12, gap: 8 },
   rowTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -1956,6 +2005,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   recipientName: {
+    flexShrink: 1,
     fontSize: 17,
     fontWeight: '800',
     color: Colors.primary,
@@ -2271,12 +2321,13 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalCard: {
+    flexGrow: 0,
+    maxHeight: '85%',
     backgroundColor: C.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    padding: 20,
-    paddingBottom: 36,
   },
+  modalCardContent: { padding: 20 },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',

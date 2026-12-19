@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Link, router } from 'expo-router';
 import { useFonts } from 'expo-font';
@@ -86,12 +86,54 @@ function Sidebar({ section, onClose }) {
   </View>;
 }
 
+function WorkspaceSearch({ onClose }) {
+  const type = useHomeType();
+  const [query, setQuery] = useState('');
+  const input = useRef(null);
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  const results = groups.flatMap(([group, items]) => items
+    .filter(([, title]) => terms.every(term => `${group} ${title}`.toLowerCase().includes(term)))
+    .map(item => [group, ...item]));
+
+  return <Modal visible transparent animationType="fade" onRequestClose={onClose} onShow={() => input.current?.focus()}>
+    <View style={styles.searchOverlay}>
+      <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose} accessibilityRole="button" accessibilityLabel="Dismiss page search" />
+      <View style={styles.searchDialog} accessibilityViewIsModal>
+        <View style={styles.searchHeader}>
+          <Text accessibilityRole="header" style={[styles.searchTitle, type.display]}>Find a page</Text>
+          <AdminButton label="Close page search" icon="close" iconOnly tone="ghost" onPress={onClose} />
+        </View>
+        <View style={styles.searchField}>
+          <Ionicons name="search-outline" size={19} color={C.muted} />
+          <TextInput ref={input} accessibilityLabel="Search admin pages" placeholder="Search admin pages"
+            placeholderTextColor={C.muted} style={[styles.searchInput, type.body]} value={query}
+            onChangeText={setQuery} autoCorrect={false} autoCapitalize="none" maxLength={100} />
+        </View>
+        <ScrollView style={styles.searchResults} keyboardShouldPersistTaps="handled">
+          {results.length ? results.map(([group, id, title, icon, href]) => <Link key={id} href={href} asChild>
+            <AdminLinkTarget accessibilityRole="link" onPress={onClose} interactionStyle={({ hovered, focused, pressed }) =>
+              [styles.searchResult, (hovered || focused || pressed) && styles.accountHover, focused && styles.searchFocus]}>
+              <View style={styles.resultIcon}><Ionicons name={icon} size={18} color={C.forest} /></View>
+              <View style={styles.resultCopy}>
+                <Text style={[styles.crumb, type.strong]}>{title}</Text>
+                <Text style={[styles.breadcrumbGroup, type.body]}>{group}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={C.muted} />
+            </AdminLinkTarget>
+          </Link>) : <Text accessibilityLiveRegion="polite" style={[styles.searchEmpty, type.body]}>No pages match your search.</Text>}
+        </ScrollView>
+      </View>
+    </View>
+  </Modal>;
+}
+
 function Workspace({ section, children }) {
   const type = useHomeType();
   const { desktop, contentWidth } = useAdminLayout();
   const insets = useSafeAreaInsets();
   const { profile, authStatus } = useAuth();
   const [showNavigation, setShowNavigation] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
   const { title, group } = pages[section] || pages.overview;
   const name = authStatus?.mode === 'demo' ? 'Demo admin' : profile?.name || 'Administrator';
   const compact = contentWidth < 560;
@@ -107,6 +149,7 @@ function Workspace({ section, children }) {
           <Text numberOfLines={1} style={[styles.crumb, type.strong]}>{title}</Text>
         </View>
         <View style={styles.topRight}>
+          <AdminButton label="Find a page" tone="light" icon="search-outline" iconOnly={compact} onPress={() => setShowSearch(true)} />
           <AdminButton label="View storefront" href="/" tone="light" icon="open-outline" iconOnly={compact} />
           <Pressable accessibilityRole="button" accessibilityLabel="My account" onPress={() => router.navigate('/account')}
             style={({ focused, hovered, pressed }) => [styles.account, (focused || hovered || pressed) && styles.accountHover]}>
@@ -120,6 +163,7 @@ function Workspace({ section, children }) {
       </View>
       {children}
     </View>
+    {showSearch && <WorkspaceSearch onClose={() => setShowSearch(false)} />}
     {!desktop && showNavigation ? <Modal visible transparent animationType="fade" onRequestClose={() => setShowNavigation(false)}>
       <View style={styles.drawer}>
         <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setShowNavigation(false)}
@@ -168,7 +212,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 34, paddingBottom: 8, alignItems: 'center', justifyContent: 'space-between', flexDirection: 'row', gap: 10 },
   compactBar: { minHeight: 57, paddingHorizontal: 15 },
   topLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   breadcrumbGroup: { color: C.muted, fontSize: 13 },
   crumb: { color: C.ink, fontSize: 14, flexShrink: 1 },
   account: { minHeight: 42, padding: 4, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -178,6 +222,21 @@ const styles = StyleSheet.create({
   initial: { color: C.forest, fontSize: 15 },
   accountName: { color: C.ink, fontSize: 12, lineHeight: 16 },
   accountRole: { color: C.muted, fontSize: 11, lineHeight: 15 },
+  searchOverlay: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16, backgroundColor: 'rgba(10,30,21,0.58)' },
+  searchDialog: { width: '100%', maxWidth: 500, maxHeight: '85%', padding: 16, gap: 10,
+    borderWidth: 1, borderColor: C.line, borderRadius: 17, backgroundColor: C.surface },
+  searchHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  searchTitle: { fontSize: 24, color: C.ink },
+  searchField: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11,
+    borderWidth: 1, borderColor: C.field, borderRadius: 10, backgroundColor: C.inset },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 44, color: C.ink, fontSize: 15 },
+  searchResults: { flexGrow: 0, flexShrink: 1 },
+  searchResult: { minHeight: 53, flexDirection: 'row', alignItems: 'center', padding: 7, gap: 10,
+    borderWidth: 1, borderColor: 'transparent', borderRadius: 8 },
+  resultIcon: { width: 34, height: 34, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.sage },
+  resultCopy: { flex: 1, minWidth: 0, gap: 1 },
+  searchFocus: { borderColor: C.forest },
+  searchEmpty: { padding: 12, color: C.muted },
   drawer: { flex: 1, backgroundColor: 'rgba(10,30,21,0.58)' },
   drawerPanel: { width: adminDeskWidth + 32, maxWidth: '90%', flex: 1, backgroundColor: C.sidebar },
   close: { width: 38, height: 42, alignItems: 'center', justifyContent: 'center' }

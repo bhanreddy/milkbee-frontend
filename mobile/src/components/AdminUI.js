@@ -40,10 +40,10 @@ export function useAdminLayout() {
   return { desktop, contentWidth: desktop ? width - adminDeskWidth : width };
 }
 
-export function AdminPage({ title, detail, actions, children, refreshControl, contentStyle }) {
+export function AdminPage({ title, detail, actions, children, refreshControl, contentStyle, scrollRef }) {
   const { contentWidth } = useAdminLayout();
   const insets = useSafeAreaInsets();
-  return <ScrollView style={styles.scroll} contentContainerStyle={[styles.scrollContent,
+  return <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={[styles.scrollContent,
     contentWidth < 600 && styles.compactPage, { paddingBottom: Math.max(insets.bottom + 24, 36) }, contentStyle]}
     keyboardShouldPersistTaps="handled" refreshControl={refreshControl}>
     {title ? <AdminPageHeading title={title} detail={detail} actions={actions} /> : null}

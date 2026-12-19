@@ -4,7 +4,7 @@ import { Link, useFocusEffect, useLocalSearchParams, router } from 'expo-router'
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
-import { AdminBadge, AdminButton, AdminEmpty, AdminHeading, AdminLinkTarget, AdminLoading, AdminNotice, AdminPage, useAdminLayout } from '../components/AdminUI';
+import { AdminBadge, AdminButton, AdminEmpty, AdminHeading, AdminLinkTarget, AdminLoading, AdminNotice, AdminPage, AdminPageHeading, useAdminLayout } from '../components/AdminUI';
 import { deliveryLabel, money } from '../components/Storefront';
 import { AdminColors as C } from '../theme/adminDesign';
 import { useHomeType } from '../theme/homeDesign';
@@ -14,6 +14,16 @@ const count = new Intl.NumberFormat('en-IN');
 const overviewDate = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long'
 });
+
+const refreshTime = new Intl.DateTimeFormat('en-IN', {
+  timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit'
+});
+
+const shortcuts = [
+  ['Inventory', 'Products and pack stock', 'cube-outline', '/inventory', C.sage, C.forest],
+  ['Customers', 'Profiles and subscriptions', 'people-outline', '/management', C.blue, C.slate],
+  ['Delivery zones', 'Coverage and van assignments', 'map-outline', '/admin?section=zones', C.honey, C.ochre]
+];
 
 const statusInfo = {
   delivered: ['Delivered', 'success', '#4B7859'],
@@ -46,6 +56,7 @@ function useOverview(date, revision) {
           return {
             date,
             revision,
+            updatedAt: metrics.status === 'fulfilled' && manifest.status === 'fulfilled' ? Date.now() : previous.updatedAt,
             metrics: metrics.value?.metrics ?? previous.metrics,
             manifest: manifest.value?.manifest ?? previous.manifest,
             error: metrics.status === 'rejected' || manifest.status === 'rejected'
@@ -91,13 +102,12 @@ function ProgressPanel({ day, counts, loadable }) {
   const type = useHomeType();
   const groups = Object.entries(statusInfo);
   const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
-  const deliveryTotal = total - counts.paused;
-  const percent = deliveryTotal ? Math.round(counts.delivered / deliveryTotal * 100) : 0;
+  const percent = total ? Math.round(counts.delivered / total * 100) : 0;
   return <View style={[styles.panel, styles.progressPanel]}>
     <AdminHeading title="Delivery progress" detail={day === 0 ? 'Today’s manifest' : 'Tomorrow’s manifest'} />
     <View style={styles.progressSummary}>
       <Text style={[styles.progressValue, type.display]}>{loadable ? percent + '%' : '—'}</Text>
-      <Text style={[styles.small, type.body]}>{loadable ? `${counts.delivered} of ${deliveryTotal} stops delivered` : 'Waiting for manifest data'}</Text>
+      <Text style={[styles.small, type.body]}>{loadable ? `${counts.delivered} of ${total} scheduled stops delivered` : 'Waiting for manifest data'}</Text>
     </View>
     <View accessibilityLabel={loadable ? `${percent}% delivered` : 'Delivery progress unavailable'} style={styles.progressBar}>
       {groups.filter(([key]) => counts[key] > 0).map(([key, [,, color]]) =>
@@ -124,7 +134,7 @@ function DispatchQueue({ day, unassigned, issues }) {
     ['alert-circle-outline', 'Delivery issues', issues, 'issue', C.rose, C.red]
   ];
   return <View style={[styles.panel, styles.queuePanel]}>
-    <AdminHeading title="Dispatch queue" detail="Stops that need a follow-up" />
+    <AdminHeading title="Dispatch queue" detail="Stops that need attention" />
     <View style={styles.queue}>
       {items.map(([icon, label, value, status, tint, ink]) => <Link key={status} href={manifestLink(day, { status })} asChild>
         <AdminLinkTarget accessibilityRole="link" interactionStyle={({ pressed, hovered, focused }) => [
@@ -181,6 +191,26 @@ function StopList({ day, stops, compact }) {
   </View>;
 }
 
+function WorkspaceShortcuts() {
+  const type = useHomeType();
+  return <View style={styles.shortcutSection}>
+    <AdminHeading title="Store tools" />
+    <View style={styles.shortcuts}>
+      {shortcuts.map(([title, detail, icon, href, tint, ink]) => <Link key={title} href={href} asChild>
+        <AdminLinkTarget accessibilityRole="link"
+          interactionStyle={({ pressed, hovered, focused }) => [styles.shortcut, (pressed || hovered) && styles.interactive, focused && styles.focused]}>
+          <View style={[styles.metricIcon, { backgroundColor: tint }]}><Ionicons name={icon} size={19} color={ink} /></View>
+          <View style={styles.stopDetails}>
+            <Text style={[styles.queueLabel, type.strong]}>{title}</Text>
+            <Text style={[styles.small, type.body]}>{detail}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={15} color={C.muted} />
+        </AdminLinkTarget>
+      </Link>)}
+    </View>
+  </View>;
+}
+
 export default function AdminOverview() {
   const type = useHomeType();
   const { authStatus } = useAuth();
@@ -194,7 +224,7 @@ export default function AdminOverview() {
   const counts = { delivered: 0, pending: 0, issue: 0, paused: 0 };
   let unassigned = 0;
   for (const stop of stops || []) {
-    counts[stop.statusCode]++;
+    if (Object.hasOwn(counts, stop.statusCode)) counts[stop.statusCode]++;
     if (stop.statusCode === 'pending' && !stop.driverId) unassigned++;
   }
   const compact = contentWidth < 650;
@@ -203,35 +233,36 @@ export default function AdminOverview() {
     ['Scheduled stops', stops ? count.format(stops.length) : '—', stops ? `${count.format(counts.pending)} awaiting delivery` : 'Delivery manifest', 'clipboard-outline', C.forest, C.sage, manifestLink(day)],
     ['Milk volume', metrics ? `${count.format(metrics.tomorrowVolumeLitres)} L` : '—', metrics ? `${count.format(metrics.tomorrowScheduledBottles)} bottles scheduled` : 'Scheduled milk', 'water-outline', C.slate, C.blue, manifestLink(day)],
     ['Active vans', metrics ? count.format(metrics.activeDriversCount) : '—', 'Fleet and route tracking', 'car-outline', C.ochre, C.honey, '/admin?section=fleet'],
-    ['Cash to collect', metrics ? money(metrics.pendingCODAmount) : '—', metrics ? `${money(metrics.collectedCODAmount)} already collected` : 'Cash on delivery', 'wallet-outline', C.forest, C.sage, manifestLink(day)]
+    ['Cash to collect', metrics ? money(metrics.pendingCODAmount) : '—', metrics ? `${money(metrics.collectedCODAmount)} already collected` : 'Cash on delivery', 'wallet-outline', C.forest, C.sage, manifestLink(day, { collection: 'due' })]
   ];
   return <AdminPage>
-    <View style={[styles.hero, compact && styles.heroCompact]}>
-      <View style={[styles.heroCopy, !compact && styles.heroCopyWide]}>
-        <View style={styles.heroDate}>
-          <Ionicons name="calendar-outline" size={16} color={C.gold} />
-          <Text style={[styles.heroDateText, type.strong]}>{overviewDate.format(new Date(date + 'T12:00:00+05:30'))}</Text>
+    <AdminPageHeading title="Dispatch overview" detail={overviewDate.format(new Date(date + 'T12:00:00+05:30'))}
+      actions={<View style={styles.dateActions}>
+        <View style={styles.dateGroup}>
+          {[['Today', 0], ['Tomorrow', 1]].map(([label, value]) => <AdminButton key={value} label={label}
+            onPress={() => router.setParams({ overviewDay: String(value) })} selected={day === value} tone={day === value ? 'primary' : 'ghost'} />)}
         </View>
-        <Text accessibilityRole="header" style={[styles.heroTitle, type.display, compact && styles.heroTitleCompact]}>Dispatch overview</Text>
-        <Text style={[styles.heroDetail, type.body]}>Manage deliveries, van assignments, and collections.</Text>
+        <AdminButton label="Refresh overview" icon="refresh-outline" iconOnly tone="light" disabled={result?.revision !== revision}
+          onPress={() => setRevision(value => value + 1)} />
+      </View>} />
+
+    <View style={[styles.hero, compact && styles.heroCompact]}>
+      <View style={styles.heroCopy}>
+        <View style={styles.heroDate}>
+          <Ionicons name="navigate-outline" size={15} color={C.ochre} />
+          <Text style={[styles.heroDateText, type.strong]}>{day === 0 ? 'Today’s dispatch' : 'Tomorrow’s dispatch'}</Text>
+        </View>
+        <Text accessibilityRole="header" style={[styles.heroTitle, type.display]}>{day === 0 ? 'Manage today’s routes' : 'Plan tomorrow’s routes'}</Text>
+        <Text style={[styles.heroDetail, type.body]}>Review stops, assign vans, and track cash collections.</Text>
         <View style={styles.heroActions}>
-          <AdminButton label="Open manifest" tone="gold" href={manifestLink(day)} endIcon="arrow-forward" />
+          <AdminButton label="Open manifest" tone="primary" href={manifestLink(day)} endIcon="arrow-forward" />
+          <AdminButton label="Live fleet" tone="light" href="/admin?section=fleet" icon="radio-outline" />
         </View>
       </View>
       {!compact && <Image source={require('../../assets/milkbee-hero.jpg')} style={styles.heroPhoto} resizeMode="cover" accessible={false} />}
     </View>
 
-    <View style={styles.overviewHeading}>
-      <AdminHeading title={day === 0 ? 'Today at a glance' : 'Tomorrow at a glance'} detail={deliveryLabel(date)} />
-      <View style={styles.dateActions}>
-        <View style={styles.dateGroup}>
-          {[['Today', 0], ['Tomorrow', 1]].map(([label, value]) => <AdminButton key={value} label={label}
-            onPress={() => router.setParams({ overviewDay: String(value) })} selected={day === value} tone={day === value ? 'primary' : 'ghost'} />)}
-        </View>
-        <AdminButton label="Refresh overview" icon="refresh-outline" iconOnly tone="light" disabled={result?.revision !== revision} onPress={() => setRevision(value => value + 1)} />
-      </View>
-    </View>
-
+    <AdminHeading title="At a glance" detail={result?.updatedAt ? `Updated at ${refreshTime.format(result.updatedAt)} IST` : undefined} />
     {error && <AdminNotice message={metrics || stops ? 'Some dispatch data could not be refreshed. Recent values may still be visible.'
       : 'Dispatch data could not be loaded.'} onRetry={() => setRevision(value => value + 1)} />}
     {!result && <AdminLoading label="Loading dispatch overview" />}
@@ -247,22 +278,20 @@ export default function AdminOverview() {
       <AdminEmpty icon="clipboard-outline" title="Manifest unavailable" detail="Open the manifest to retry loading delivery stops.">
         <AdminButton label="Open manifest" href={manifestLink(day)} tone="light" endIcon="arrow-forward" />
       </AdminEmpty> : null}
+    <WorkspaceShortcuts />
   </AdminPage>;
 }
 
 const styles = StyleSheet.create({
-  hero: { borderRadius: 20, overflow: 'hidden', backgroundColor: C.deep, minHeight: 222, flexDirection: 'row' },
+  hero: { borderRadius: 18, overflow: 'hidden', backgroundColor: '#FBEDCF', minHeight: 208, flexDirection: 'row', borderWidth: 1, borderColor: '#EBD9B5' },
   heroCompact: { minHeight: 0 },
-  heroCopy: { flex: 1, minWidth: 0, justifyContent: 'center', paddingHorizontal: 25, paddingVertical: 25, gap: 7 },
-  heroCopyWide: { marginRight: '39%', paddingLeft: 30 },
+  heroCopy: { flex: 1, minWidth: 0, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 23, gap: 7 },
   heroDate: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  heroDateText: { color: '#FBD88D', fontSize: 13, lineHeight: 19 },
-  heroTitle: { fontSize: 48, lineHeight: 54, letterSpacing: -2.4, color: C.white },
-  heroTitleCompact: { fontSize: 35, lineHeight: 40, letterSpacing: -1.4 },
-  heroDetail: { color: '#CDDCCF', fontSize: 14, lineHeight: 21 },
-  heroActions: { marginTop: 9, alignItems: 'flex-start' },
-  heroPhoto: { position: 'absolute', right: 0, top: 0, width: '39%', height: '100%', backgroundColor: C.gold },
-  overviewHeading: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 },
+  heroDateText: { color: C.ochre, fontSize: 12, lineHeight: 18 },
+  heroTitle: { fontSize: 34, lineHeight: 39, letterSpacing: -1.25, color: C.ink },
+  heroDetail: { color: '#60543B', fontSize: 14, lineHeight: 21 },
+  heroActions: { marginTop: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  heroPhoto: { width: '36%', height: '100%', alignSelf: 'stretch', backgroundColor: C.gold },
   dateActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dateGroup: { flexDirection: 'row', borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: 3, backgroundColor: C.surface },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
@@ -292,6 +321,10 @@ const styles = StyleSheet.create({
   queueIcon: { width: 32, height: 32, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   queueLabel: { color: C.ink, fontSize: 13, lineHeight: 18, flexShrink: 1 },
   queueCount: { color: C.ink, textAlign: 'right', flex: 1, fontSize: 21, lineHeight: 25 },
+  shortcutSection: { gap: 10 },
+  shortcuts: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  shortcut: { flexGrow: 1, flexBasis: 215, minHeight: 68, padding: 12, gap: 10, flexDirection: 'row',
+    alignItems: 'center', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, borderRadius: 13 },
   table: { padding: 0, gap: 0, overflow: 'hidden' },
   tableHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: 17 },
   stopRow: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 13, paddingVertical: 8, borderTopWidth: 1, borderColor: C.line },

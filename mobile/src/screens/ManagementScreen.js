@@ -3,7 +3,7 @@ import { Switch, Text, View } from 'react-native';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { deliveryLabel, money } from '../components/Storefront';
-import { AdminButton as StoreButton, AdminHeading as SectionHeading, AdminBadge, AdminEmpty, AdminLoading, AdminNotice, AdminPage } from '../components/AdminUI';
+import { AdminButton as StoreButton, AdminHeading as SectionHeading, AdminBadge, AdminEmpty, AdminLoading, AdminNotice, AdminPage, useAdminLayout } from '../components/AdminUI';
 import { Feedback, Input, Pager, RecordButton, Search, styles, useAdminAction } from '../components/ManagementControls';
 import Inventory from '../components/Inventory';
 import DemoManagement from '../components/DemoManagement';
@@ -27,6 +27,7 @@ const packages = [['glass', 'Returnable glass bottle'], ['pouch', 'Pouch']];
 const reportParameters = [['test', 'Test name'], ['value', 'Measured value'], ['result', 'Result'], ['benchmark', 'Benchmark']];
 
 function Customers() {
+  const { contentWidth } = useAdminLayout();
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -82,9 +83,13 @@ function Customers() {
       <StoreButton label="Back to customers" tone="light" disabled={busy} onPress={() => setDetail(null)} />
       <View style={styles.panel}>
         <SectionHeading title={detail.customer.name} detail={detail.customer.email} />
-        {profileFields.map(([key, label]) => <Input key={key} label={label} value={draft[key] ?? ''}
-          onChangeText={value => setDraft(current => ({ ...current, [key]: value }))} readOnly={busy}
-          keyboardType={key === 'phone' ? 'phone-pad' : key === 'pincode' ? 'number-pad' : undefined} />)}
+        <View style={contentWidth >= 680 ? styles.formGrid : styles.formStack}>
+          {profileFields.map(([key, label]) => <View key={key} style={contentWidth >= 680 && styles.formColumn}>
+            <Input label={label} value={draft[key] ?? ''}
+              onChangeText={value => setDraft(current => ({ ...current, [key]: value }))} readOnly={busy}
+              keyboardType={key === 'phone' ? 'phone-pad' : key === 'pincode' ? 'number-pad' : undefined} />
+          </View>)}
+        </View>
         <Choices label="Delivery window" options={slotOptions} value={windows.selected?.id} disabled={busy || !slotOptions.length}
           onChange={deliverySlot => setDraft(current => ({ ...current, deliverySlot }))} />
         <Choices label="Packaging" options={packages} value={draft.bottlePref || 'glass'} disabled={busy}
@@ -198,6 +203,7 @@ function Customers() {
 }
 
 function LabReports() {
+  const { contentWidth } = useAdminLayout();
   const [response, setResponse] = useState(null);
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
@@ -221,8 +227,12 @@ function LabReports() {
     <Feedback {...feedback} />
     {draft ? <View style={styles.panel}>
       <StoreButton label="Back to reports" tone="light" disabled={busy} onPress={() => setDraft(null)} />
-      {labFields.map(([key, label]) => <Input key={key} label={label} value={draft[key] ?? ''} maxLength={180}
-        onChangeText={value => setDraft(current => ({ ...current, [key]: value }))} readOnly={busy || (existing && key === 'batchId')} />)}
+      <View style={contentWidth >= 680 ? styles.formGrid : styles.formStack}>
+        {labFields.map(([key, label]) => <View key={key} style={contentWidth >= 680 && styles.formColumn}>
+          <Input label={label} value={draft[key] ?? ''} maxLength={180}
+            onChangeText={value => setDraft(current => ({ ...current, [key]: value }))} readOnly={busy || (existing && key === 'batchId')} />
+        </View>)}
+      </View>
       <View style={styles.split}>
         <Text style={styles.heading}>Sample report</Text>
         <Switch accessibilityLabel="Sample report" disabled={busy} value={draft.isSample} onValueChange={value => setDraft(current => ({ ...current, isSample: value }))} />

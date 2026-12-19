@@ -5,7 +5,7 @@ import { api } from '../api/client';
 import { Alert } from '../utils/alerts';
 import { Colors } from '../theme/colors';
 import { Photo, deliveryLabel, money } from './Storefront';
-import { AdminBadge, AdminEmpty, AdminHeading as SectionHeading, AdminButton as StoreButton } from './AdminUI';
+import { AdminBadge, AdminEmpty, AdminHeading as SectionHeading, AdminLoading, AdminNotice, AdminButton as StoreButton } from './AdminUI';
 import { Feedback, Input, Pager, RecordButton, styles, useAdminAction } from './ManagementControls';
 import { categoryChoices, Choices, Toggle } from './InventoryFields';
 import { BannerEditor, Banners, CategoryEditor } from './InventoryMerchandising';
@@ -178,8 +178,9 @@ export default function Inventory() {
   const [submitted, setSubmitted] = useState(initialFilters);
   const [page, setPage] = useState(() => /^\d{1,4}$/.test(params.page) ? Math.max(1, Number(params.page)) : 1);
   const [revision, setRevision] = useState(0);
-  const [data, setData] = useState(null);
-  const [loadError, setLoadError] = useState('');
+  const [response, setResponse] = useState(null);
+  const requestKey = JSON.stringify([section, submitted, page, revision]);
+  const { data, error: loadError } = response?.key === requestKey ? response : {};
   const [focus, setFocus] = useState(null);
   const [selected, setSelected] = useState([]);
   const [notice, setNotice] = useState('');
@@ -195,13 +196,12 @@ export default function Inventory() {
       section !== 'categories' ? api.getMarketplaceAdmin('product-options', signal) : null
     ]).then(([categoryData, catalog, bannerData, options]) => {
       if (!signal.aborted) {
-        setLoadError('');
-        setData({ section, categories: categoryData.categories, catalog, banners: bannerData?.banners,
-          products: options?.products, loadedAt: Date.now() });
+        setResponse({ key: requestKey, data: { categories: categoryData.categories, catalog, banners: bannerData?.banners,
+          products: options?.products, loadedAt: Date.now() } });
       }
-    }).catch(error => { if (!signal.aborted) setLoadError(error.message); });
+    }).catch(error => { if (!signal.aborted) setResponse({ key: requestKey, error: error.message }); });
     return () => controller.abort();
-  }, [section, submitted, page, revision]);
+  }, [section, submitted, page, requestKey]);
 
   const refresh = () => {
     setSelected([]);
@@ -214,26 +214,26 @@ export default function Inventory() {
     setFocus(current => ({ type: 'detail', item: product, version: (current?.version ?? 0) + 1 }));
   };
   const applyFilters = next => { setFilters(next); setSubmitted(next); setSelected([]); setPage(1); };
-  const changeSection = name => { setNotice(''); setLoadError(''); router.setParams({ tab: name }); setFocus(null); setSelected([]); };
+  const changeSection = name => { setNotice(''); router.setParams({ tab: name }); setFocus(null); setSelected([]); };
 
-  if (focus?.type === 'editor') return <InventoryProductEditor product={focus.item} categories={data.categories}
+  if (data && section === 'products' && focus?.type === 'editor') return <InventoryProductEditor product={focus.item} categories={data.categories}
     products={data.products} onClose={close} onSaved={saved} />;
-  if (focus?.type === 'detail') return <ProductDetail key={focus.version} product={focus.item} onLoad={() => detail(focus.item.id)}
+  if (data && section === 'products' && focus?.type === 'detail') return <ProductDetail key={focus.version} product={focus.item} onLoad={() => detail(focus.item.id)}
     onClose={close} onSaved={saved} onEdit={item => setFocus({ type: 'editor', item: item || focus.item })} />;
-  if (focus?.type === 'category') return <CategoryEditor item={focus.item} categories={data.categories} onClose={close} onSaved={saved} />;
-  if (focus?.type === 'banner') return <BannerEditor item={focus.item} categories={data.categories}
+  if (data && section === 'categories' && focus?.type === 'category') return <CategoryEditor item={focus.item} categories={data.categories} onClose={close} onSaved={saved} />;
+  if (data && section === 'banners' && focus?.type === 'banner') return <BannerEditor item={focus.item} categories={data.categories}
     products={data.products} onClose={close} onSaved={saved} />;
 
   const catalog = data?.catalog;
   return <View style={styles.stack}>
-    <View style={styles.actions}>{sections.map(([name, label]) => <StoreButton key={name} label={label} disabled={busy}
-      selected={section === name} tone={section === name ? 'primary' : 'light'} onPress={() => changeSection(name)} />)}</View>
+    <View style={styles.actions}>
+      {sections.map(([name, label]) => <StoreButton key={name} label={label} disabled={busy}
+        selected={section === name} tone={section === name ? 'primary' : 'light'} onPress={() => changeSection(name)} />)}
+      <StoreButton label="Refresh inventory" icon="refresh-outline" iconOnly tone="light" disabled={busy || !response || response.key !== requestKey} onPress={refresh} />
+    </View>
     <Feedback message={notice} />
     <Feedback {...feedback} />
-    {loadError ? <View style={styles.stack}>
-      <Feedback message={loadError} failure />
-      <StoreButton label="Retry inventory" tone="light" onPress={() => { setLoadError(''); refresh(); }} />
-    </View> : !data || data.section !== section ? <ActivityIndicator color={Colors.primary} /> : <>
+    {loadError ? <AdminNotice message={loadError} onRetry={refresh} /> : !data ? <AdminLoading label="Loading inventory" /> : <>
       {section === 'products' && <>
         <View style={styles.split}>
           <SectionHeading title="Product catalog" detail={`${catalog.total} matching products`} />
@@ -241,11 +241,12 @@ export default function Inventory() {
         </View>
         <View style={styles.panel}>
           <View style={styles.actions}>{statuses.filter(([key]) => key !== 'archived').map(([key, label]) => (
-            <StoreButton key={key} tone={submitted.status === key ? 'primary' : 'light'} disabled={busy}
+            <StoreButton key={key} tone={submitted.status === key ? 'primary' : 'light'} selected={submitted.status === key} disabled={busy}
               label={`${label} · ${catalog.metrics?.[key] ?? 0}`} onPress={() => applyFilters({ ...submitted, status: key })} />
           ))}</View>
           <Input label="Search products or SKU" value={filters.q} readOnly={busy} maxLength={100}
-            onChangeText={q => setFilters(current => ({ ...current, q }))} />
+            onChangeText={q => setFilters(current => ({ ...current, q }))}
+            onSubmitEditing={() => applyFilters({ ...filters, q: filters.q.trim() })} />
           <Choices label="Category" value={filters.category} options={ [['', 'All categories'], ...categoryChoices(data.categories)]}
             disabled={busy} onChange={category => setFilters(current => ({ ...current, category }))} />
           <Choices label="Status" value={filters.status} options={statuses} disabled={busy}
