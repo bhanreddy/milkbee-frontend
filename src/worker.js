@@ -1,9 +1,36 @@
 const apiHeaders = ['accept', 'authorization', 'content-type', 'idempotency-key', 'x-daily-milk-client'];
 
+const legacyRoutes = new Map([
+  ['/index.html', '/'], ['/subscriptions.html', '/plans'], ['/daily-order.html', '/one-time'],
+  ['/orders.html', '/deliveries'], ['/account.html', '/account'], ['/admin.html', '/admin'],
+  ['/delivery.html', '/courier'], ['/market.html', '/shop'], ['/product.html', '/shop'],
+  ['/basket.html', '/cart'], ['/inventory.html', '/inventory'],
+]);
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/') {
+    const legacy = legacyRoutes.get(url.pathname);
+    if (legacy) {
+      const params = url.searchParams;
+      if (legacy === '/shop') {
+        const product = params.get('id') || params.get('product');
+        if (product) params.set('productId', product);
+      }
+      if (legacy === '/deliveries') {
+        const date = params.get('booked') || params.get('date');
+        if (date) params.set('deliveryDate', date);
+      }
+      url.pathname = legacy;
+      if (legacy === '/account' && params.has('ref')) {
+        url.pathname = '/auth';
+        params.set('register', 'true');
+      }
+      return Response.redirect(url.href, 302);
+    }
+    // Expo Router handles screen URLs. Keep missing static assets as real 404s.
+    if (url.pathname !== '/api' && !url.pathname.startsWith('/api/') &&
+        !url.pathname.includes('.') && ['GET', 'HEAD'].includes(request.method)) {
       url.pathname = '/index.html';
       return env.ASSETS.fetch(new Request(url, request));
     }

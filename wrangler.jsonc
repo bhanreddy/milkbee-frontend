@@ -2,8 +2,9 @@
   "name": "milkbee-frontend",
   "main": "./src/worker.js",
   "compatibility_date": "2026-11-28",
+  "build": { "command": "npm run build:web" },
   "assets": {
-    "directory": "./public",
+    "directory": "./mobile/dist",
     "binding": "ASSETS",
     "html_handling": "none",
     "run_worker_first": ["/", "/api", "/api/*"]
