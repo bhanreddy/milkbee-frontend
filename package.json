@@ -5,11 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "cf dev",
-    "build": "npm run build:web && cf build",
+    "build": "cf build",
     "deploy": "cf deploy",
-    "build:web": "npm ci --prefix mobile --no-audit --no-fund && npm run build:web --prefix mobile",
-    "predev": "npm run build:web",
-    "predeploy": "npm run build:web"
+    "build:web": "npm ci --prefix mobile --no-audit --no-fund && npm run build:web --prefix mobile"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.0.0-rc.6",
