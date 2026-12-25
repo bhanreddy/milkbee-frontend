@@ -21,10 +21,11 @@ function helpPage(slug) {
   if (!Object.hasOwn(labels, slug)) return null;
   const { operator, support, privacy, timeframe, retention, complete } = getPrivacySettings();
   const timing = ['Timing and verification',
-    'An administrator must verify your identity before changing or deleting any information. A submitted request does not immediately erase your account or cancel a scheduled delivery.',
-    timeframe || 'MilkBee has not published a fixed completion time. Use your request reference to ask support about progress.'];
+    'An administrator checks ownership through your registered email before changing or deleting information. If you cannot use that email, contact support for help verifying ownership. A request does not immediately erase your account or cancel a scheduled delivery.',
+    timeframe || 'Our target is to complete deletion within 30 days of verification. Use your request reference to ask support about progress.'];
   const keeping = ['What we keep and why',
-    retention || 'Account, order, payment, review and courier records have no automatic deletion schedule in MilkBee. They remain stored until removed. Stopping location sharing stops new updates but does not erase previous records. Transaction records may need to be retained for accounting, disputes or legal obligations. Backup and provider log retention periods have not been confirmed.',
+    retention || 'We keep your profile and preferences while you use your account. After verified deletion, order and payment records may be retained as needed for accounting, disputes or legal obligations. These records have no automatic expiry. Backup and provider log retention periods have not been confirmed.',
+    'Live location sharing lasts up to eight hours per route session. When the server receives a stop request, it removes the current session. Starting a new session replaces the previous one for that van. Expired sessions can remain in storage until removed or replaced.',
     'Support requests contain your reply email and message. Administrators can remove the request when the work is complete. Your device may still hold local preferences and saved items. Clear app or browser storage to remove those copies.'];
   const deleted = ['What account deletion covers',
     'This request covers your sign-in, profile, addresses, delivery preferences, reviews, alerts, referral and rewards data, and other personal data associated with your account. For staff, it also covers account-linked location records. Information that must be retained is handled separately.',
