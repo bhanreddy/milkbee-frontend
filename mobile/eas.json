@@ -27,7 +27,11 @@
       "android": {
         "buildType": "app-bundle"
       },
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://milkbee-frontend.nexsyrus.workers.dev",
+        "EXPO_PUBLIC_WEB_URL": "https://milkbee-frontend.nexsyrus.workers.dev"
+      }
     }
   },
   "submit": {

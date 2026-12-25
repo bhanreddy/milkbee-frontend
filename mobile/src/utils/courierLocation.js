@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
-import { Platform } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 import { api, setLockedScreenSession } from '../api/client';
 import { deliveryDate } from './dates';
 
@@ -249,6 +249,12 @@ export async function startSharing(route, owner) {
     }
     if (Platform.OS !== 'web' && !await Location.hasServicesEnabledAsync()) {
       throw Object.assign(new Error('Turn on device location services to start sharing.'), { settings: true });
+    }
+    if (stopRequested) return;
+    // Let the courier see Android's persistent service notification. Refusing
+    // notifications doesn't grant location access or prevent a delivery.
+    if (Platform.OS === 'android' && Platform.Version >= 33) {
+      await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS).catch(() => {});
     }
     if (stopRequested) return;
     let background = false;

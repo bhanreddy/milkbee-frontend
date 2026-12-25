@@ -1,12 +1,13 @@
 import React from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import FamilyShopping from '../components/FamilyShopping';
 import { AuthProvider } from '../context/AuthContext';
 import { BasketProvider } from '../context/BasketContext';
 import { Colors } from '../theme/colors';
 
 export default function RootLayout() {
-  return <AuthProvider>
+  return <FamilyShopping><AuthProvider>
     <BasketProvider>
       <StatusBar style="light" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.canvas } }}>
@@ -16,5 +17,5 @@ export default function RootLayout() {
         <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
       </Stack>
     </BasketProvider>
-  </AuthProvider>;
+  </AuthProvider></FamilyShopping>;
 }

@@ -302,3 +302,12 @@ test('transient GPS outage retries recent points in order, a stale session rejec
   assert.equal(d.data.task, false);
   assert.equal(d.data.ui.session, null);
 });
+
+test('neutral age entry keeps minors offline and only accepts known groceries from storage', () => {
+  const { shoppingMode, readList } = load('utils/family', {});
+  for (const v of ['9','12','13','17']) assert.equal(shoppingMode(v), 'family');
+  for (const v of ['18','40','100']) assert.equal(shoppingMode(v), 'adult');
+  for (const v of ['','0','121','19.5','18a']) assert.equal(shoppingMode(v), null);
+  assert.deepEqual(readList('["cow","cow","unknown"]', [['cow'], ['curd']]), ['cow']);
+  assert.deepEqual(readList('{', [['cow']]), []);
+});

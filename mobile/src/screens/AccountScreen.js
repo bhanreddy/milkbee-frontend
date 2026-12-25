@@ -18,6 +18,7 @@ import { api } from '../api/client';
 import { useProfileField } from '../utils/useProfileField';
 import { useAuth } from '../context/AuthContext';
 import GoldCoinsModal from '../components/GoldCoinsModal';
+import { useFamilyMode } from '../components/FamilyShopping';
 import PrivacyLinks from '../components/PrivacyLinks';
 import DeliveryWindows, { useDeliveryWindows } from '../components/DeliveryWindows';
 import { referralOffer, shareReferral } from '../utils/referrals';
@@ -25,6 +26,7 @@ import { referralOffer, shareReferral } from '../utils/referrals';
 export default function AccountScreen() {
   const { user, profile, coins, isAuthenticated, logout, refreshUser, authStatus, canOrder } = useAuth();
 
+  const switchToFamily = useFamilyMode();
   const demo = authStatus?.mode === 'demo';
   const isAdmin = demo || profile?.role === 'admin';
   const isStaff = isAdmin || profile?.role === 'courier';
@@ -295,6 +297,16 @@ export default function AccountScreen() {
         </>}
 
         <PrivacyLinks includeDeletion />
+        <StoreButton label="Family shopping list" icon="list-outline" onPress={() =>
+          Alert.alert('Open family mode?', 'This signs you out and opens the offline shopping list. An adult must switch back to place orders.', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open list', onPress: async () => {
+              try {
+                if (isAuthenticated) await logout();
+                await switchToFamily();
+              } catch (err) { Alert.alert('Sign out', err.message); }
+            } }
+          ])} />
         <View style={{ height: 40 }} />
       </ScrollView>
 

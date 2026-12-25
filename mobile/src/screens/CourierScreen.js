@@ -664,10 +664,10 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
     </DriverSheet>
 
     <DriverSheet visible={showTrackingHelp} title="Share live location" onClose={() => setShowTrackingHelp(false)}>
-      <Text style={[s.body, type.body]}>MilkBee collects your precise location to show your van on the live route map to dispatch and customers awaiting your delivery.</Text>
+      <Text style={[s.body, type.body]}>MilkBee collects your precise location, speed, direction, accuracy and time to show your van on the route map to dispatch and customers waiting for your delivery.</Text>
       <Text style={[s.small, type.body]}>{Platform.OS === 'web' ? 'Keep this tab open while sharing.' :
-        'With background access, MilkBee collects location even when the app is closed or not in use, including while your screen is locked.'}</Text>
-      <Text style={[s.small, type.body]}>Tap Stop sharing on your route to end sharing. You can make deliveries without sharing location.</Text>
+        'MilkBee collects location even when the app is closed or not in use. Background access keeps the map current when you use navigation or lock the screen.'}</Text>
+      <Text style={[s.small, type.body]}>{Platform.OS === 'android' ? 'Choose Precise, then Allow all the time for background updates. Allow notifications to see when sharing is active. ' : ''}Tap Stop sharing on your route to end sharing. Sessions last up to 8 hours. You can deliver without sharing.</Text>
       <DriverButton label="Start sharing" icon="radio-outline" tone="primary" disabled={!canTrack || sharingBusy} onPress={() => {
         setShowTrackingHelp(false);
         void toggleSharing();
