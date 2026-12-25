@@ -210,6 +210,12 @@ export const api = {
   getMe: () => request('/auth/me'),
   logout: () => request('/auth/logout', { method: 'POST' }),
   getAuthStatus: () => request('/auth/status'),
+  getHelpPage: (slug, signal) => request('/help/' + encodeURIComponent(slug), { public: true, signal }),
+  sendHelpRequest: (slug, data) => request('/help/' + encodeURIComponent(slug), {
+    method: 'POST', public: true, body: JSON.stringify(data)
+  }),
+  getSupportRequests: (offset, signal) => request('/admin/support-requests?offset=' + offset, { signal }),
+  closeSupportRequest: id => request('/admin/support-requests/' + encodeURIComponent(id), { method: 'DELETE' }),
 
   // Supabase Storage via Backend Proxy
   getStorageFiles: (folder = '') => request(`/storage/files${folder ? `?folder=${folder}` : ''}`),

@@ -6,12 +6,13 @@ const legacyRoutes = new Map([
   ['/basket.html', '/cart'], ['/inventory.html', '/inventory'],
 ]);
 const screens = new Set([...legacyRoutes.values(), '/auth', '/management']);
+const publicPages = new Set(['/privacy', '/delete-account', '/delete-data', '/support', '/terms']);
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/api' || url.pathname.startsWith('/api/') ||
-        url.pathname === '/privacy' || url.pathname === '/delete-account') {
+        publicPages.has(url.pathname.replace(/\/$/, ''))) {
       return proxyExpress(request, url, env.CATALYST_ORIGIN);
     }
     if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 404 });

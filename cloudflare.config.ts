@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => ({
     assets: {
       htmlHandling: 'none',
       notFoundHandling: 'none',
-      runWorkerFirst: ['/', '/api', '/api/*', '/privacy', '/delete-account'],
+      runWorkerFirst: ['/', '/api', '/api/*', '/privacy', '/delete-account', '/delete-data', '/support', '/terms'],
     },
     env: {
       ASSETS: bindings.assets(),

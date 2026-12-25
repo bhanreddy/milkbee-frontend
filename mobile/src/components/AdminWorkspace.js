@@ -21,6 +21,7 @@ const groups = [
   ['Commerce', [
     ['Inventory', 'Inventory', 'cube-outline', '/inventory'],
     ['Customers', 'Customers', 'people-outline', '/management'],
+    ['requests', 'Support requests', 'mail-open-outline', '/management?section=requests'],
     ['storefront', 'Showcase', 'images-outline', '/admin?section=storefront'],
     ['Lab reports', 'Lab reports', 'flask-outline', '/management?section=Lab%20reports']
   ]],
@@ -35,7 +36,7 @@ const groups = [
 
 const pages = Object.fromEntries(groups.flatMap(([group, items]) => items.map(([id, title, , href]) => [id, { group, title, href }])));
 export const dispatchSections = ['overview', 'fleet', 'manifest', 'zones', 'storefront'];
-export const managementSections = ['Customers', 'Lab reports', 'home', 'slots', 'plans', 'referral', 'password'];
+export const managementSections = ['Customers', 'requests', 'Lab reports', 'home', 'slots', 'plans', 'referral', 'password'];
 
 function Brand({ onPress }) {
   const type = useHomeType();

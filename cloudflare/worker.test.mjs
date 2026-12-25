@@ -57,12 +57,19 @@ test('old links redirect and missing files never return the app', async () => {
 });
 
 test('Express receives the original API request and controls the response', async () => {
-  for (const path of ['/api', '/api/missing', '/privacy', '/delete-account']) {
+  for (const path of ['/api', '/api/missing', '/privacy', '/delete-account', '/delete-data', '/support', '/terms', '/privacy/']) {
     const response = await request(path);
     assert.equal(response.status, path === '/api/missing' ? 404 : 200);
     assert.equal(response.headers.get('cache-control'), 'no-store');
     assert.equal((await response.json()).url, 'https://express.test' + path);
   }
+  const form = await request('/delete-account', {
+    method: 'POST', body: 'confirm=yes', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+  });
+  const submitted = await form.json();
+  assert.equal(submitted.url, 'https://express.test/delete-account');
+  assert.equal(submitted.body, 'confirm=yes');
+  assert.equal(submitted.headers['content-type'], 'application/x-www-form-urlencoded');
   const response = await request('/api/orders?day=1', {
     method: 'POST', body: '{}',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test', 'Idempotency-Key': 'abc',

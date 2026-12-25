@@ -25,15 +25,32 @@ test('privacy and account deletion are public on API-only hosts and require actu
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
   const authStatus = () => fetch(origin + '/api/auth/status').then(response => response.json());
-  process.env.SUPPORT_EMAIL = '';
+  process.env.SUPPORT_EMAIL = process.env.PRIVACY_EMAIL = '';
   assert.equal((await authStatus()).privacyAvailable, false);
-  assert.equal((await fetch(origin + '/privacy')).status, 503);
+  assert.equal((await authStatus()).privacyComplete, false);
+  for (const slug of ['privacy', 'delete-account', 'delete-data', 'support', 'terms']) {
+    const response = await fetch(origin + '/' + slug);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('cache-control'), /no-store/);
+    const body = await response.text();
+    const page = await (await fetch(origin + '/api/help/' + slug)).json();
+    assert.equal(page.slug, slug);
+    assert.equal(page.acceptsRequests, false);
+    assert(body.includes(page.title));
+    assert.match(body, /content="pending"/);
+    assert.doesNotMatch(body, /mailto:/);
+  }
+  assert.equal((await fetch(origin + '/api/help/constructor')).status, 404);
+  const unavailable = await fetch(origin + '/api/help/support', { method: 'POST',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'a@b.in', message: 'Hi' }) });
+  assert.equal(unavailable.status, 503);
   Object.assign(process.env, {
     SUPPORT_EMAIL: 'help@milkbee.test.in', PRIVACY_EMAIL: 'privacy@milkbee.test.in',
     BUSINESS_NAME: 'Dairy & <Co>', DELETION_TIMEFRAME: 'Within 30 days',
     DATA_RETENTION_POLICY: 'Retain receipts only.'
   });
   assert.equal((await authStatus()).privacyAvailable, true);
+  assert.equal((await authStatus()).privacyComplete, true);
   const image = await fetch(origin + '/assets/milk-classic-cow.jpg');
   assert.equal(image.status, 200);
   assert.match(image.headers.get('content-type'), /image\/jpeg/);
@@ -62,7 +79,7 @@ test('release check rejects bad endpoints, demo data, and SPA fallbacks', async 
     if (url.endsWith('/health')) return healthy();
     if (url === env.EXPO_PUBLIC_WEB_URL + '/auth') return new Response('<html>', { headers: { 'content-type': 'text/html' } });
     assert.ok(url.startsWith(env.EXPO_PUBLIC_API_URL));
-    return new Response('MilkBee mailto:help@milkbee.test.in');
+    return new Response('MilkBee mailto:help@milkbee.test.in <meta name="milkbee-policy" content="configured"><form action="' + new URL(url).pathname + '">');
   });
 });
 
@@ -75,6 +92,13 @@ test('only an internal build can use the API before the policy pages are configu
     return new Response('Unavailable', { status: 503 });
   };
   const internal = { internalTest: true };
+  const partial = url => {
+    if (url.endsWith('/api/auth/status')) return Response.json({ privacyAvailable: true, privacyComplete: false });
+    if (url.endsWith('/health') || url.endsWith('/auth')) return request(true)(url);
+    return new Response('MilkBee mailto:help@milkbee.test.in <meta name="milkbee-policy" content="pending"><form action="' + new URL(url).pathname + '">');
+  };
+  await assert.rejects(checkRelease(env, partial), /privacy/);
+  await checkRelease(env, partial, internal);
   await assert.rejects(checkRelease(env, request(false)), /privacy/);
   await checkRelease(env, request(false), internal);
   await assert.rejects(checkRelease(env, request(true), internal), /privacy/);

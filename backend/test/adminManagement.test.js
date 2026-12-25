@@ -11,6 +11,7 @@ test('staff management enforces roles and persists targeted business updates', {
   assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(testURL).hostname));
   const users = Object.fromEntries(['admin', 'courier', 'customer'].map(role => [role, randomUUID()]));
   const passwordUpdates = [];
+  const email = 'customer-' + users.customer + '@test.example';
   const auth = createServer((req, res) => {
     const role = req.headers.authorization?.split(' ')[1];
     res.setHeader('Content-Type', 'application/json');
@@ -52,6 +53,7 @@ test('staff management enforces roles and persists targeted business updates', {
       await pool.query(`UPDATE public.farmstead SET settings=(settings-'storefront'-'storefrontRevisions')
         || jsonb_strip_nulls(jsonb_build_object('storefront',$1::jsonb,'storefrontRevisions',$2::jsonb)) WHERE id='main'`,
       [JSON.stringify(oldSettings.storefront), JSON.stringify(oldSettings.revisions)]);
+      await pool.query('DELETE FROM public.support_requests WHERE email=$1', [email]);
       await pool.query('DELETE FROM public.lab_reports WHERE batch_id=$1', [batchId]);
       await pool.query('DELETE FROM public.market_audit_log WHERE actor_id=ANY($1)', [Object.values(users)]);
       await pool.query('DELETE FROM public.orders WHERE user_id=ANY($1)', [Object.values(users)]);
@@ -82,6 +84,29 @@ test('staff management enforces roles and persists targeted business updates', {
     }]);
     await pool.query('UPDATE public.profiles SET role=$2,driver_id=$3 WHERE id=$1', [id, role, role === 'courier' ? 'DRV-01' : null]);
   }
+
+  const inbox = '/admin/support-requests';
+  await call(inbox, null, 'GET', undefined, 401);
+  await call(inbox, 'customer', 'GET', undefined, 403);
+  await call(inbox, 'courier', 'GET', undefined, 403);
+  await call('/help/delete-account', null, 'POST', { email }, 400);
+  await call('/help/delete-data', null, 'POST', { email, confirm: 'yes' }, 400);
+  const { reference } = await call('/help/delete-account', null, 'POST', { email, confirm: 'yes' }, 201);
+  assert(reference);
+  const web = await fetch(new URL('/support', base), { method: 'POST',
+    body: new URLSearchParams({ email, message: 'Fixture inquiry' }) });
+  assert.equal(web.status, 201);
+  assert.match(await web.text(), /Request received/);
+  await call('/help/delete-data', null, 'POST', { email, confirm: 'yes', message: 'My alerts' }, 201);
+  await call('/help/support', null, 'POST', { email, message: 'Test' }, 201);
+  await call('/help/support', null, 'POST', { email: email.toUpperCase(), message: 'Test' }, 429);
+  const messages = (await call(inbox, 'admin')).requests;
+  assert(messages.some(r => r.id === reference && r.kind === 'delete-account' && r.email === email));
+  assert(messages.some(r => r.email === email && r.message === 'Fixture inquiry'));
+  await call(inbox + '/' + reference, 'customer', 'DELETE', undefined, 403);
+  await call(inbox + '/' + reference, 'admin', 'DELETE');
+  assert(!(await call(inbox, 'admin')).requests.some(r => r.id === reference));
+  assert.equal((await pool.query('SELECT id FROM auth.users WHERE id=$1',[users.customer])).rowCount, 1);
 
   const staff = '/admin/management';
   const customerPath = staff + '/customers/' + users.customer;

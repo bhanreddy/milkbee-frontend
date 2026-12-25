@@ -106,8 +106,10 @@ async function logout(req, res) {
 }
 
 function getAuthStatus(req, res) {
+  const policy = getPrivacySettings();
   res.json({ success: true, mode: pool ? 'supabase' : 'demo',
-    privacyAvailable: Boolean(getPrivacySettings()),
+    privacyAvailable: Boolean(pool || policy.privacy),
+    privacyComplete: policy.complete,
     provider: pool ? 'Supabase Auth & PostgreSQL' : 'Local demo',
     supabaseConnected: Boolean(pool) });
 }

@@ -6,6 +6,7 @@ const { pool } = require('../config/supabase');
 const storage = require('../data/storage');
 
 router.use('/management', require('./management'));
+router.use('/support-requests', require('./supportAdmin'));
 router.get('/drivers', async (_req, res, next) => {
   try {
     const drivers = pool ? (await pool.query('SELECT id, name, van FROM public.drivers WHERE active ORDER BY name,id')).rows

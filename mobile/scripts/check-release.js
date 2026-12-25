@@ -47,15 +47,17 @@ async function checkRelease(env, request = fetch, { internalTest = false } = {})
   if (health.status !== 'ok' || health.mode !== 'supabase' || health.database !== 'reachable') {
     throw new Error('Android releases require the connected, migrated MilkBee API.');
   }
-  // Only the Play internal build can target the explicitly unconfigured API.
-  // A standalone release check and all other profiles require both live pages.
-  const pending = internalTest && (await (await read(api + '/api/auth/status')).json()).privacyAvailable === false;
-  if (pending) {
-    console.warn('Internal testing only. Use test accounts. Privacy and deletion setup is pending.');
-  } else {
-    for (const path of ['/privacy', '/delete-account']) {
+  const status = internalTest ? await (await read(api + '/api/auth/status')).json() : {};
+  const pending = internalTest && (status.privacyAvailable === false || status.privacyComplete === false);
+  if (pending) console.warn('Internal testing only. Use test accounts. Privacy and deletion setup is pending.');
+  if (status.privacyAvailable !== false) {
+    for (const path of ['/privacy', '/delete-account', '/support', '/delete-data', '/terms']) {
       const html = await (await read(api + path)).text();
-      if (!html.includes('mailto:') || !html.includes('MilkBee')) throw new Error('Check ' + path + ' and public support configuration.');
+      const needsForm = ['/delete-account', '/support', '/delete-data'].includes(path);
+      if (!html.includes('MilkBee') || (needsForm && !html.includes('action="' + path + '"')) ||
+          (!pending && (!html.includes('mailto:') || !html.includes('name="milkbee-policy" content="configured"')))) {
+        throw new Error('Check ' + path + ' and public support configuration.');
+      }
     }
   }
   const auth = await read(web + '/auth');

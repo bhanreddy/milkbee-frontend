@@ -6,6 +6,7 @@ import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import PrivacyLinks from '../components/PrivacyLinks';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { HomeColors, useHomeType } from '../theme/homeDesign';
@@ -402,6 +403,7 @@ export default function HomeScreen() {
           </View> : null}
         </View> : null}
       </>}
+      <PrivacyLinks includeDeletion />
     </ScrollView>
 
     {product ? <HomeDetailSheet title={product.name} detail={product.teaser} photo={product.image}
