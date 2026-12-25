@@ -1,6 +1,6 @@
 # MilkBee · Google Play upload sheet
 
-Use **Internal testing** for the first upload. The Android package is `com.nexsyrusclient.milkbee`. The current test build talks to the existing MilkBee storefront and its live Supabase database. Keep real users, transactions and staff accounts out of reviewer testing.
+Start with **Internal testing** and **Save as draft**. Use `MilkBee-1.0.0-internal-v3.aab` for the first upload. The Android package is `com.nexsyrusclient.milkbee`. The current test build talks to the existing MilkBee storefront and its live Supabase database. Keep real users, transactions and staff accounts out of reviewer testing.
 
 ## Links to paste
 
@@ -15,15 +15,31 @@ Use **Internal testing** for the first upload. The Android package is `com.nexsy
 
 These are public HTML pages. They work signed out and have no dependency on an installed app. In the app, open **Account → Delete account** or **Account → Delete specific data**. Privacy, terms and support are also on the sign-in screen. Keep the public URLs reachable if moving the storefront.
 
-**Before publishing the listing**, Vijay needs to verify delivery to the published mailbox and approve how deletion, retention and backups are handled. The support form sends a request to the administrator inbox. Google also asks for an email in store settings. See [store contact details](https://support.google.com/googleplay/android-developer/answer/9859152), [privacy requirements](https://support.google.com/googleplay/android-developer/answer/10144311) and [account deletion](https://support.google.com/googleplay/android-developer/answer/13327111).
+Use the [support page](https://milkbee-frontend.nexsyrus.workers.dev/support) for the current email and optional international phone number. The store email is a separate field. Verify the mailbox works. The website form delivers messages to the admin inbox.
 
 ## First upload
 
-1. In [Play Console](https://play.google.com/console/), select the correct developer account, verify the account and complete any requested device verification. Check whether this is a personal or organization account and whether it already has production access.
-2. Create **MilkBee** as an app. Confirm the default language, developer display name, free or paid distribution and the required declarations. Proposed settings are English, free, Food & Drink and India. Confirm service coverage and whether the test banners should be removed.
-3. Select **Testing → Internal testing**, configure the tester email list or Google Group, create a release and follow Play App Signing enrollment. Use the signed Android App Bundle from the release folder. Keep the existing Expo upload key for updates. Verify the package, version code and target API in the upload preview. Check the [target API policy](https://support.google.com/googleplay/android-developer/answer/11926878) at upload time.
-4. Add the English [release notes](listing.md#release-notes). Save the draft and resolve Play's validation messages. Inspect its device compatibility and pre-launch results. Send the opt-in link only to approved testers after ensuring they have a safe test environment. [Test tracks](https://support.google.com/googleplay/android-developer/answer/9845334)
-5. For a personal account created after 13 November 2023, plan a closed test with at least 12 testers continuously opted in for 14 days, then apply for production access. Internal testing does not count toward this requirement. Check the [account-specific rule](https://support.google.com/googleplay/android-developer/answer/14151465).
+1. Open [Google Play Console](https://play.google.com/console/), choose the verified developer account and check its Dashboard for outstanding tasks. Open MilkBee if it exists. Otherwise choose **All apps → Create app**. Use the values below. Review the declarations and signing terms as the account owner, then select **Create app**. [Google's setup instructions](https://support.google.com/googleplay/android-developer/answer/9859152)
+2. Go to **Test and release → Testing → Internal testing → Testers**. Choose **Create email list**, enter a name such as MilkBee QA, then add each tester's Google account email. Save the list, select it for this test and enter the MilkBee support email for feedback. Save changes. You can include your own Play Store account. [Google's tester instructions](https://support.google.com/googleplay/android-developer/answer/9845334)
+3. On **Internal testing → Releases**, use **Create new release** or edit the existing draft. If disabled, return to Dashboard to complete the named tasks. Follow Play App Signing setup. The default Google-generated app signing key is suitable for this first Play release. Keep the existing Expo upload key for updates.
+4. Under **App bundles**, choose **Upload** and select the separate signed `.aab`. The zip contains listing files. After processing, verify `com.nexsyrusclient.milkbee`, version **1.0.0**, code **3** and target **API 36**. If version 3 is already in the bundle library, use that exact existing artifact for the draft. A changed bundle requires a higher code. Check the [current target API requirement](https://support.google.com/googleplay/android-developer/answer/11926878).
+5. Enter **MilkBee 1.0.0 (3) – Internal** as the release name. Paste the plain text from `release-notes/en.txt` inside the English tags that Console supplies. Choose **Save as draft**. You have uploaded the app. You can stop here without distributing it. [Google's release instructions](https://support.google.com/googleplay/android-developer/answer/9859348)
+6. When safe test accounts and data are ready, reopen the draft, select **Next** or **Review release** and resolve validation errors. Confirm **Internal testing** before starting rollout or publishing. Follow any requested review step in **Publishing overview**. Return to **Testers** and copy the invitation link. Only approved testers should use it. They open it with the listed Google account, opt in and install via Play. The first link can take several hours.
+7. For a personal account created after 13 November 2023, run a separate [closed test](https://support.google.com/googleplay/android-developer/answer/14151465) with at least **12 testers continuously opted in for 14 days**, then apply for production access. Internal testers moving to the closed test must opt out of internal testing first. Prepare a production-configured build before public rollout.
+
+| Field | Enter or select |
+| --- | --- |
+| Name | MilkBee |
+| Package, if prompted | `com.nexsyrusclient.milkbee` |
+| Default language | English (India) · `en-IN` |
+| Type and price | App, Free |
+| Public email | Use the address on the [support page](https://milkbee-frontend.nexsyrus.workers.dev/support). |
+| Category | **Food & Drink** under **Grow users → Store presence → Store settings** |
+| Country | **Test and release → Production → Countries/regions → Add countries/regions → India**. Check closed track coverage separately. Internal testing uses its invite list regardless of country. [Country targeting](https://support.google.com/googleplay/android-developer/answer/7550024) |
+
+## Completing the listing
+
+Open **Grow users → Store presence → Store listings** and edit the main listing. Use the title, short description and full description from the kit's `listing/en` folder, then upload the individual graphics and phone images. Review the [privacy rules](https://support.google.com/googleplay/android-developer/answer/10144311) and [account deletion requirements](https://support.google.com/googleplay/android-developer/answer/13327111) before completing App content.
 
 ## Store listing and review
 
@@ -52,15 +68,20 @@ The owner should review each category for collection, sharing, purpose, whether 
 
 1. Monitor [Admin → Support requests](https://milkbee-frontend.nexsyrus.workers.dev/management?section=requests) every working day. The public forms issue a reference. No outbound email is sent automatically.
 2. Treat every message as unverified. Use the registered contact already on file to verify ownership. A submitted email or reference alone is insufficient. Never disclose an account's existence to an unverified person. Escalate lost-mailbox cases through an approved recovery procedure.
-3. Identify whether the user wants help, selected data removed or the whole account deleted. Address active deliveries, refunds and legal holds. Record the verification date and follow up on the public target of completing deletion within 30 days after verification.
+3. Identify whether the user wants help, selected data removed or the whole account deleted. Address active deliveries, refunds and legal holds. Record the verification date and complete deletion within 30 days of verifying ownership.
 4. Have an authorized operator process verified requests. Review Auth, profiles, staff assignments, locations, subscriptions, orders, referrals, rewards, reviews, alerts, uploads, logs, processors and any support records. Removing the Auth user alone leaves contact fields on orders and subscriptions. Delete or anonymize unnecessary personal fields, including copies in notes. Restrict and document any records retained for a specific obligation.
 5. Confirm completion and explain any exceptions to the verified requester. Remove the resolved message from the inbox. **Remove completed request** erases only the message. It cannot perform account deletion. Test the full process on a disposable account before release.
 
-## Proposed operating schedule for approval
+## Retention schedule
 
-- Use registered-email verification and the published 30-day target. Assign a responsible operator and an escalation process.
-- A successful stop removes the current courier session. A new session replaces the preceding one for the van. The eight-hour sharing limit alone does not purge stale database rows. Proposed manual cleanup is within seven days for expired sessions.
-- Proposed removal of resolved support messages is within 30 days. Keep unresolved messages until handled. The inbox has no scheduled deletion job.
-- Confirm specific accounting, tax and dispute retention periods with the business. Establish backup rotation and deletion procedures for Supabase, other processors and local exports. Reapply completed deletions if restoring older backups.
+These are operating deadlines. Assign a person to handle them. The site accepts requests and issues references. The policy settings alone do not schedule erasure.
 
-The seven-day and ticket cleanup targets need owner confirmation and operational enforcement before they become public commitments. The [launch checklist](launch.md) includes the backend settings and release checks.
+| Data | Action |
+| --- | --- |
+| Account and linked personal data | Verify ownership through the registered email. Finish removal within 30 days of verification. Document any necessary exceptions. |
+| Courier location | A successful stop removes the current session. A new session replaces it for that van. Check for stale rows daily and clear them within 7 days of expiry. The eight-hour session limit alone does not erase stale records. |
+| Support requests | Keep unresolved requests until handled. Once resolved, remove the message promptly and within 30 days. Honor an earlier account-deletion deadline where applicable. |
+| MilkBee-managed backups | Rotate local exports and other operator-controlled backups within 30 days of creation. Verify provider rotation separately. On restore, reapply prior deletions before making data available. |
+| Accounting, security, disputes and legal holds | Keep only required records, restrict access, record the specific reason and review date, and delete or anonymize when the obligation ends. Provider logs and backups can persist until rotation. |
+
+See the [launch checklist](launch.md) for deployment and release checks.

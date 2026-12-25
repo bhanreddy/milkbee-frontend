@@ -7,7 +7,7 @@
 - The [Cloudflare storefront](https://milkbee-frontend.nexsyrus.workers.dev/) and [AppSail API](https://milkbee-api-50048226963.development.catalystappsail.in/api/system/health) use the same Supabase project. The AppSail environment is named Development and serves the live storefront. The owner selected this host for internal testing.
 - Applied [migration 009](../supabase/migrations/009_review_safety.sql) after backing up the public schema and data. Verified separate reviewer IDs, access restrictions and unchanged counts for profiles, reviews, orders and subscriptions. Deployed Express and checked the health, catalog, reviews and image endpoints.
 - Linked [@nexsyrus1/milkbee](https://expo.dev/accounts/nexsyrus1/projects/milkbee) with an Expo-managed Android upload key. Use `play-internal` for a Play internal testing bundle. Keep the production environment separate.
-- Applied [migration 010](../supabase/migrations/010_support_requests.sql) after verifying a public-schema backup. All five signed-out pages are live. See the [Play Console upload sheet](play-console.md) for the links, missing details and request handling. Verify the mailbox and confirm the retention policy before distribution.
+- Applied [migration 010](../supabase/migrations/010_support_requests.sql) after verifying a public-schema backup. All five signed-out pages are live. See the [Play Console upload sheet](play-console.md) for links, request handling and the published retention schedule. The service now reports a configured policy. Check the mailbox and test the manual workflow before inviting testers.
 - Confirm that Jadcherla PIN 509301 is the intended service area. Review both “Test launch” banners before inviting testers.
 
 ## Owner checks before distribution
@@ -19,12 +19,12 @@ Keep passwords, private keys, service-account JSON and database URLs out of chat
 3. **Identity and signing** — Register the package above and enroll in Play App Signing. Keep the existing Expo upload key for updates.
 4. **Expo** — Use an authorized account for `@nexsyrus1/milkbee`. Give the release operator access to the existing project.
 5. **Roles** — Customers, administrators and couriers are included. Demonstrate background location on a dedicated courier test route with the screen locked.
-6. **Operator** — Public business and developer names, support inbox, privacy inbox and optional website or phone. Who monitors account requests and review reports?
-7. **Privacy** — Verify the linked public pages. Confirm identity verification, response time, deletion time, data retained by category, purpose, duration and backups. Include any other providers for hosting, maps, analytics, payments, advertising or messaging.
-8. **Listing** — Confirm free download, no ads, India, English, intended ages, Food & Drink category, [draft copy and artwork](listing.md), rights to photos and product claims.
+6. **Operator** — Vijay should monitor the support inbox and review reports. Check the public email and phone on the support page. Verify the developer display name in Play Console.
+7. **Privacy** — Use the [published retention schedule](play-console.md#retention-schedule). Verify ownership and complete deletion within 30 days. Check the actual rotation and access limits for hosted backups and logs, including third parties.
+8. **Listing** — Free download, India, English and Food & Drink are confirmed. Verify the advertising declaration, intended ages, [copy and artwork](listing.md), photo rights and product claims.
 9. **Operations** — Confirm PIN codes and cities, pricing, stock, delivery slots, cash handling, cancellation and refund terms, reward rules, support process, production Supabase project, email confirmations and storage.
 10. **Testing** — Provide a way to set up non-expiring reviewer access for each restricted role with isolated data. Confirm access to a physical Android phone and printer, plus closed testers if required. Use Play Console's App access area for reviewer credentials.
-11. **Release** — Confirm the initial testing track, tester group, rollout countries, timing and who authorizes production. The proposed first submission is an internal draft.
+11. **Release** — Use an internal testing draft. Confirm the tester group, timing and who authorizes production. Set India for the closed and production tracks when available.
 
 ## Deployment and release procedure
 
@@ -66,4 +66,4 @@ Use the [review instructions and location video plan](review.md) with isolated a
 - Expo Doctor passed 20 of 20 checks. Lint, TypeScript no-emit and the Android production JavaScript export passed. A clean install of the inspected EAS archive succeeded. The archive excluded the server, local environment, generated native projects and QA data.
 - All 23 backend tests passed using disposable local PostgreSQL where applicable. All 14 mobile tests with simulated native services and all 3 Cloudflare routing tests passed. The web tests used freshly built matching assets after a stale bundle mismatch.
 - The ARM64 debug APK compiled with target API 36. An Android 17 emulator displayed Home, Shop, product details, Plans, Trial, and the signed-out Account links. The images and trial button were retested after layout fixes.
-- The public release check correctly stopped at the missing privacy content. No hosted migrations, signing changes, production bundle, Play upload or rollout were performed. See the local device checklist in `qa/native/Native-release-audit.md` for remaining checks.
+- The original privacy check failed on 24 December. After the policy was configured on 25 December, the standalone endpoint check passed. A production build and Play release are separate tasks. See the local device checklist in `qa/native/Native-release-audit.md` for remaining checks.

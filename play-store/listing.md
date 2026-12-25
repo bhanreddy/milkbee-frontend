@@ -1,6 +1,6 @@
 # MilkBee
 
-Draft for the current customer, admin and courier app. Proposed category **Food & Drink**. Proposed market **India**, in English. Confirm the service area and all claims before submitting.
+MilkBee is a **free** Android app in **Food & Drink**. Use **English (India)** for the listing and **India** for distribution. Physical products are sold separately. Verify service coverage, prices and photos before publishing.
 
 ## Short description
 
