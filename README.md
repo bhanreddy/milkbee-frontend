@@ -134,14 +134,33 @@ Web and Android use the same React Native street map with OpenStreetMap attribut
 
 ### Android submission
 
-See the [Play launch checklist](play-store/launch.md) and [listing draft](play-store/listing.md). Apply migration 009 before deploying the review changes. Configure the public contact and retention settings in `backend/.env.example`. Both Android builds run `mobile/scripts/check-release.js` before installing dependencies on EAS.
+The Android package is `com.nexsyrusclient.milkbee`. The [Expo project](https://expo.dev/accounts/nexsyrus1/projects/milkbee) belongs to `nexsyrus1`. Confirm access with `npx eas-cli@latest whoami` from `mobile/`. See the [launch checklist](play-store/launch.md) and [listing draft](play-store/listing.md).
 
-The Expo Build profiles in `mobile/eas.json` produce an internal APK for device testing and an Android App Bundle for Google Play. Configure `EXPO_PUBLIC_API_URL` with the deployed HTTPS Express origin in the chosen Expo environment and set `EXPO_PUBLIC_WEB_URL` if the storefront uses a different origin. The Android package ID is `com.nexsyrusclient.milkbee`.
+On the Mac used for this project, the MilkBee Expo sign-in is separate from the default CLI session. Use a subshell to run Expo commands under the MilkBee account without changing the default login.
+
+```sh
+(
+  cd mobile || exit 1
+  export npm_config_cache="$HOME/.npm"
+  export HOME="$HOME/Library/Application Support/MilkBee/expo"
+  npx eas-cli@latest whoami
+  npx eas-cli@latest project:info
+)
+```
+
+| Build profile | Output | Backend settings |
+| --- | --- | --- |
+| `play-internal` | Signed Android App Bundle for Play internal testing | Existing Cloudflare storefront and API. Submission defaults to a draft. |
+| `preview` | Direct-install Android APK | Same Cloudflare origin. Requires configured policy pages. |
+| `production` | Android App Bundle | Set `EXPO_PUBLIC_API_URL` and, for a separate web origin, `EXPO_PUBLIC_WEB_URL` in the production Expo environment. |
+
+Every build verifies the Firebase package, the connected API and the sign-in route. Only the `play-internal` install hook permits a server explicitly reporting that policy setup is incomplete. Use test accounts only. The standalone release check always requires both pages. Complete the public contact settings, test account deletion and run `node scripts/check-release.js` with the approved environment before sharing a release.
 
 Restore the Android client file from Firebase project `nexsyrus-05` to `mobile/google-services.json` on a fresh checkout before running an Android build. The local file is ignored by Git and explicitly included in the EAS archive. Expo prebuild puts it in the generated Android project. This file configures Android resources and is separate from Play Console publishing credentials. Accounts and application data continue to use the Express and Supabase backend.
 
 ```sh
 cd mobile
+npx eas-cli@latest build --platform android --profile play-internal
 npx eas-cli@latest build --platform android --profile preview
 npx eas-cli@latest build --platform android --profile production
 ```
