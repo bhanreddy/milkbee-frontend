@@ -8,7 +8,7 @@ Guest browsing is open. Sign-in is required for customer orders, courier routes 
 
 | Role | Set up before review | Steps for the reviewer |
 | --- | --- | --- |
-| Customer | Use a verified test account with a scheduled delivery assigned to the test courier. | Open Account and sign in. Open Orders to check the delivery. Open the product to view reviews. Use Account to find the deletion request link. |
+| Customer | Use a verified test account with a scheduled delivery assigned to the test courier. | Open Account and sign in. Open Orders to check the delivery. Open the product to view reviews. Open Account → Delete account to view the request form. |
 | Courier | Link a courier profile to an active driver with at least one pending stop today. Keep that stop available each day of review. | Sign in, open today's route, choose Share location, read the disclosure and choose Start sharing. Follow Android's permission prompts. Return to the route to stop sharing. |
 | Administrator | Use a separate test environment with the same test van and no access to real customers. | Sign in to the admin workspace. Open Live fleet to view the active route. Open Inventory to review product reports. |
 
@@ -36,7 +36,7 @@ Provide a video URL that reviewers can open without requesting access. Confirm e
 
 ## Before inviting testers
 
-- Test the privacy and deletion pages in a signed-out browser. Follow the in-app link and complete a request for a disposable account. Confirm the monitored mailbox, identity check, retention terms and deletion process with the operator.
+- Test the privacy and deletion pages in a signed-out browser. Follow the in-app link and complete a request for a disposable account. Confirm receipt in Admin → Support requests, verify ownership, complete the removal and confirm the response with the operator. Follow the [operator procedure](play-console.md#how-vijay-handles-requests).
 - Review the data inventory in the [launch checklist](launch.md#play-console-declarations-to-verify). Confirm the final declarations with whoever operates the backend and delivery service.
 - Check the service PIN, product availability, prices and all promotional banners. Confirm the listing and screenshots represent the release.
 - Keep the first upload on the internal testing track. Review the Play pre-launch report and any permission or signing warnings before expanding access.

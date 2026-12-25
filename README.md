@@ -98,12 +98,14 @@ npm run deploy:cloudflare -- --prebuilt
 
 - `npm run build` runs the Cloudflare build. For an Expo web export alone, `npm run build:web` produces `mobile/dist` including the images from `mobile/public/assets/`. A clean build installs Expo from the mobile lockfile if needed.
 - [Cloudflare's build command](https://developers.cloudflare.com/cf/projects/) invokes Vite directly. `vite.config.mts` runs the export and uses only `mobile/dist` as the public directory. The deployable Worker and assets go into `.cloudflare/output/v1/`. Keep both generated directories out of Git. Deploying the directory alone would omit the API proxy.
-- The browser uses same-origin `/api` requests. The Worker forwards `/api`, `/api/*`, `/privacy` and `/delete-account` to Express. Keep backend credentials on AppSail. The Cloudflare web build clears `EXPO_PUBLIC_API_URL` so a native build setting cannot bypass the proxy.
+- The browser uses same-origin `/api` requests. The Worker forwards `/api`, `/api/*`, `/privacy`, `/delete-account`, `/delete-data`, `/support` and `/terms` to Express. Keep backend credentials on AppSail. The Cloudflare web build clears `EXPO_PUBLIC_API_URL` so a native build setting cannot bypass the proxy.
 - On direct visits and refreshes, `cloudflare/worker.mjs` serves Expo's `index.html` for known screens and redirects old storefront links. Add new screen paths to `screens` and the route test. Missing bundles, images and unknown paths stay 404s.
 
 For a local preview, start Express with `npm run dev:demo` after installing the backend dependencies. In another terminal run `npm run dev:cloudflare`. It exports the web app and proxies to port 5001.
 
-After deployment, refresh `/shop`, `/cart` and `/inventory` on the Worker URL. Check that `/api` returns JSON, `/api/missing` returns a JSON 404 and `/_expo/missing.js` returns a 404. The privacy and account deletion links require a separate AppSail release containing `backend/routes/privacy.js` and the public support settings from `backend/.env.example`. The website shows these links when `/api/auth/status` reports `privacyAvailable`. Verify both pages on the Express origin before releasing Android.
+After deployment, refresh `/shop`, `/cart` and `/inventory` on the Worker URL. Check that `/api` returns JSON, `/api/missing` returns a JSON 404 and `/_expo/missing.js` returns a 404. The five help pages and their Android screens share [one source](backend/data/helpPages.js). Deploy Express with [migration 010](supabase/migrations/010_support_requests.sql) after 009. Public HTML is readable without authentication. Connected forms issue references to the administrator inbox under **Support requests**. The operator verifies and handles requests manually. Removing a completed message only removes the ticket.
+
+Set the public contact and retention fields in [the backend environment](backend/.env.example) after owner review. `/api/auth/status` distinguishes a working contact path (`privacyAvailable`) from a configured policy (`privacyComplete`). See the [Play Console upload sheet and operator instructions](play-store/play-console.md).
 
 ### Deploy the web app with Express
 
@@ -116,7 +118,7 @@ npm run build:web
 npm start
 ```
 
-Include `mobile/dist` in the running service. Express serves Expo's generated entry page at `/`, serves the bundle and images, and supports direct visits to app routes such as `/shop`, `/deliveries`, and `/inventory`. The production web bundle uses the same origin for `/api` by default. The Expo export generates the only HTML entry document. All screens are implemented in React Native. Express redirects older storefront URLs to their Expo screens. [Expo web publishing guide](https://docs.expo.dev/guides/publishing-websites/)
+Include `mobile/dist` in the running service. Express serves Expo's generated entry page at `/`, serves the bundle and images, and supports direct visits to app routes such as `/shop`, `/deliveries`, and `/inventory`. The production web bundle uses the same origin for `/api` by default. The Expo export generates the React Native storefront entry. Express serves the public help pages as standalone HTML. Express redirects older storefront URLs to their Expo screens. [Expo web publishing guide](https://docs.expo.dev/guides/publishing-websites/)
 
 For API-only hosting with Express, include `mobile/public/assets/` alongside `backend/` if the API must serve catalog images. For separate static web hosting, publish `mobile/dist` and configure app routes to fall back to its `index.html`. Set `EXPO_PUBLIC_API_URL` to the public Express URL at build time, add the web origin to the API's `CLIENT_ORIGINS`, and set `SERVE_STOREFRONT=false` on the API. For native builds, set `EXPO_PUBLIC_API_URL` to the public HTTPS API. Set `EXPO_PUBLIC_WEB_URL` on native builds if referral links should use a different public origin.
 
@@ -154,7 +156,7 @@ On the Mac used for this project, the MilkBee Expo sign-in is separate from the 
 | `preview` | Direct-install Android APK | Same Cloudflare origin. Requires configured policy pages. |
 | `production` | Android App Bundle | Set `EXPO_PUBLIC_API_URL` and, for a separate web origin, `EXPO_PUBLIC_WEB_URL` in the production Expo environment. |
 
-Every build verifies the Firebase package, the connected API and the sign-in route. Only the `play-internal` install hook permits a server explicitly reporting that policy setup is incomplete. Use test accounts only. The standalone release check always requires both pages. Complete the public contact settings, test account deletion and run `node scripts/check-release.js` with the approved environment before sharing a release.
+Every build verifies the Firebase package, the connected API and the sign-in route. Only the `play-internal` install hook permits a server explicitly reporting that policy setup is incomplete. Use test accounts only. The standalone release check requires all five pages with configured public details and the three forms. Complete the public contact settings, test account deletion and run `node scripts/check-release.js` with the approved environment before sharing a release.
 
 Restore the Android client file from Firebase project `nexsyrus-05` to `mobile/google-services.json` on a fresh checkout before running an Android build. The local file is ignored by Git and explicitly included in the EAS archive. Expo prebuild puts it in the generated Android project. This file configures Android resources and is separate from Play Console publishing credentials. Accounts and application data continue to use the Express and Supabase backend.
 
