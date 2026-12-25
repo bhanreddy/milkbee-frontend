@@ -45,7 +45,7 @@ pool?.on('error', error => console.error('PostgreSQL pool error:', error.code ||
 
 module.exports = {
   supabase,
-  pool,
+  pool: require('./workspaces').scopedPool(pool),
   createAuthClient,
   isConfigured: () => Boolean(pool),
   SUPABASE_URL

@@ -1,4 +1,6 @@
 const { pool, createAuthClient } = require('../config/supabase');
+const { asUser, inTraining } = require('../config/workspaces');
+const { prepareRoute } = require('../data/training');
 const { getProfile } = require('../data/repository');
 const { error } = require('../data/rules');
 
@@ -34,10 +36,15 @@ async function requireAuth(req, res, next) {
     const { data, error: authError } = await createAuthClient().auth.getUser(access);
     if (authError?.status >= 500) return error(res, 503, 'Sign-in service is temporarily unavailable.');
     if (authError || !data?.user) return error(res, 401, 'Your session has expired. Sign in again.');
-    req.user = data.user;
-    req.userProfile = await getProfile(data.user.id);
-    if (!req.userProfile) return error(res, 409, 'Your account profile is unavailable.');
-    next();
+    return await asUser(data.user, async () => {
+      req.user = data.user;
+      req.userProfile = await getProfile(data.user.id);
+      if (!req.userProfile) return error(res, 409, 'Your account profile is unavailable.');
+      if (inTraining() && req.method === 'GET' && ['/route', '/me'].includes(req.path)) {
+        await prepareRoute();
+      }
+      next();
+    });
   } catch (err) {
     next(err);
   }

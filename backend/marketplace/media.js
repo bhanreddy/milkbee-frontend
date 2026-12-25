@@ -1,3 +1,4 @@
+const { inTraining } = require('../config/workspaces');
 const { randomUUID } = require('node:crypto');
 const { supabase } = require('../config/supabase');
 const { MarketError } = require('./validation');
@@ -10,6 +11,7 @@ const signatures = {
 };
 
 async function upload({ contentType, fileBase64 }) {
+  const privateUpload = inTraining();
   const format = Object.hasOwn(signatures, contentType) && signatures[contentType];
   if (!format || typeof fileBase64 !== 'string' || fileBase64.length > 5600000
       || !/^[A-Za-z0-9+/]+={0,2}$/.test(fileBase64)) {
@@ -20,9 +22,14 @@ async function upload({ contentType, fileBase64 }) {
     throw new MarketError('The image file does not match its format or exceeds 4 MB.');
   }
   const path = 'marketplace/' + randomUUID() + '.' + format.extension;
-  const storage = supabase.storage.from(bucket);
-  const response = await storage.upload(path, buffer, { contentType, upsert: false, cacheControl: '31536000' });
+  const storage = supabase.storage.from(privateUpload ? 'milkbee-training' : bucket);
+  const response = await storage.upload(path, buffer, { contentType, upsert: false, cacheControl: privateUpload ? '60' : '31536000' });
   if (response.error) throw new MarketError('The image could not be uploaded. Retry or use an HTTPS image URL.', 502);
+  if (privateUpload) {
+    const { data, error } = await storage.createSignedUrl(path, 86400);
+    if (error) throw new MarketError('Could not preview this training image.', 502);
+    return { url: data.signedUrl, path };
+  }
   return { url: storage.getPublicUrl(path).data.publicUrl, path };
 }
 

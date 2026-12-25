@@ -1,6 +1,8 @@
 const { randomUUID } = require('node:crypto');
 const { supabase, pool, createAuthClient } = require('../config/supabase');
 const { getPrivacySettings } = require('../config/privacy');
+const { asUser, inTraining } = require('../config/workspaces');
+const { prepareRoute } = require('../data/training');
 const { getMemberProfile } = require('../data/repository');
 const db = require('../data/storage');
 const { error, balanceOf, isPincode } = require('../data/rules');
@@ -78,7 +80,10 @@ async function login(req, res) {
   if (!pool) return demoSession(req, res);
   const { data, error: authError } = await createAuthClient().auth.signInWithPassword(credentials);
   if (authError) return error(res, authError.status >= 500 ? 503 : 401, authError.message);
-  return res.json({ success: true, ...await member(data.user), ...sessionPayload(req, res, data.session) });
+  return asUser(data.user, async () => {
+    if (inTraining()) await prepareRoute();
+    return res.json({ success: true, ...await member(data.user), ...sessionPayload(req, res, data.session) });
+  });
 }
 
 async function refresh(req, res) {

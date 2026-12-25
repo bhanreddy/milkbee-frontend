@@ -1,3 +1,4 @@
+const { inTraining } = require('../config/workspaces');
 const { createHash } = require('node:crypto');
 const { pool, supabase, createAuthClient } = require('../config/supabase');
 const { transaction, audit } = require('../marketplace/transaction');
@@ -147,6 +148,14 @@ function password(body) {
 }
 
 async function setPassword(id, value) {
+  if (inTraining()) {
+    // Never let a training administrator modify a real user or a shared login.
+    const { data } = await supabase.auth.admin.getUserById(id);
+    const meta = data?.user?.app_metadata;
+    if (meta?.milkbee_workspace !== 'training' || meta?.practice_password !== true) {
+      throw new v.MarketError('Shared sign-in details are fixed. Use the Practice customer for a password reset.', 403);
+    }
+  }
   const { error } = await supabase.auth.admin.updateUserById(id, { password: value });
   if (error) throw new v.MarketError(error.status >= 500
     ? 'The sign-in service is temporarily unavailable.' : 'The sign-in service rejected the new password.',
