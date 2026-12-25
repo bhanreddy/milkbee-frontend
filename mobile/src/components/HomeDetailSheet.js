@@ -12,8 +12,8 @@ export default function HomeDetailSheet({ title, detail, photo, price, wide, mot
   const progress = useEntrance(motion, 370);
   return <Modal visible transparent animationType="none" onRequestClose={onClose} aria-label={title}>
     <View style={[styles.frame, wide && styles.frameWide, { paddingTop: insets.top + 16 }]}>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFillObject, styles.scrim, { opacity: progress }]} />
-      <Pressable accessible={false} style={StyleSheet.absoluteFillObject} onPress={onClose} />
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim, { opacity: progress }]} />
+      <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
       <Animated.View accessibilityViewIsModal style={[styles.sheet, wide && styles.sheetWide, {
         opacity: motionRange(progress, 0.3, 1),
         transform: [{ translateY: motionRange(progress, 30, 0) }]

@@ -297,6 +297,11 @@ function MarketContent({ productId, initialVariant, initialView, initialQuery, i
     });
   }
 
+  function changeDeliveryDate(value) {
+    setDate(value);
+    setError('');
+  }
+
   const placeOrder = () => run(async () => {
     if (!hasAddress) {
       throw new Error('Save your delivery address, PIN code, and phone number in Account first.');
@@ -619,10 +624,10 @@ function MarketContent({ productId, initialVariant, initialView, initialQuery, i
                         {[1, 2, 3].map(offset => {
                           const value = deliveryDate(offset);
                           return <Button key={value} title={offset === 1 ? 'Tomorrow' : deliveryLabel(value)}
-                            selected={date === value} quiet={date !== value} onPress={() => setDate(value)} />;
+                            selected={date === value} quiet={date !== value} onPress={() => changeDeliveryDate(value)} />;
                         })}
                       </View>
-                      <TextInput style={[styles.input, typography.body]} value={date} onChangeText={setDate} maxLength={10}
+                      <TextInput style={[styles.input, typography.body]} value={date} onChangeText={changeDeliveryDate} maxLength={10}
                         accessibilityLabel="Custom delivery date, year month day" placeholder="YYYY-MM-DD" />
                       {coins > 0 ? (
                         <Button title={redeem ? 'Remove Gold Coin discount' : 'Apply Gold Coins'} quiet onPress={() => setRedeem(!redeem)} />

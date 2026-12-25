@@ -306,7 +306,7 @@ function OrdersContent({ account }) {
           </View> : <EmptyOrders section={section} />}
         </>}
     </ScrollView>}
-    <VacationModal visible={showVacationModal} onClose={() => setShowVacationModal(false)} onVacationSet={loadData} />
+    <VacationModal visible={showVacationModal} onClose={() => setShowVacationModal(false)} onVacationSet={() => { setFeedback(null); void loadData(); }} />
   </View>;
 }
 

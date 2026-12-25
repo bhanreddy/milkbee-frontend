@@ -16,6 +16,7 @@ let activeSession;
 let loadingSession;
 let refreshRequest;
 let sessionVersion = 0;
+let sessionWrite = Promise.resolve();
 const checkoutKeys = new Map();
 const publicReads = new Map();
 const sessionExpiryListeners = new Set();
@@ -25,20 +26,29 @@ export function subscribeToSessionExpiry(listener) {
   return () => sessionExpiryListeners.delete(listener);
 }
 
+// Queue writes so a pending refresh cannot overwrite logout.
+function persistNativeSession(session) {
+  const raw = session && JSON.stringify(session);
+  const keychainAccessible = session?.lockedRoute
+    ? SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY : SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY;
+  const write = () => raw
+    ? SecureStore.setItemAsync(SESSION_KEY, raw, { keychainAccessible })
+    : SecureStore.deleteItemAsync(SESSION_KEY);
+  sessionWrite = sessionWrite.then(write, write);
+  return sessionWrite;
+}
+
 export async function setSession(session, { renewal = false } = {}) {
   if (!renewal) sessionVersion++;
+  if (renewal && session && activeSession?.lockedRoute) session.lockedRoute = true;
   activeSession = session?.access_token ? session : null;
   const raw = activeSession ? JSON.stringify(activeSession) : null;
   try {
     if (Platform.OS === 'web') {
       if (raw) window.sessionStorage.setItem(SESSION_KEY, raw);
       else window.sessionStorage.removeItem(SESSION_KEY);
-    } else if (raw) {
-      await SecureStore.setItemAsync(SESSION_KEY, raw, {
-        keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
-      });
     } else {
-      await SecureStore.deleteItemAsync(SESSION_KEY);
+      await persistNativeSession(activeSession);
     }
     await AsyncStorage.removeItem(LEGACY_TOKEN);
   } catch {
@@ -72,12 +82,18 @@ async function expireSession(session) {
   await clearing;
 }
 
-export async function enableLockedScreenSession() {
+export async function setLockedScreenSession(enabled) {
   const session = await getSession();
-  if (session?.access_token) {
-    await SecureStore.setItemAsync(SESSION_KEY, JSON.stringify(session), {
-      keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY
-    });
+  if (session !== activeSession || !session?.access_token) {
+    if (enabled) throw new Error('Sign in again to enable locked-screen tracking.');
+    return;
+  }
+  session.lockedRoute = enabled;
+  try {
+    await persistNativeSession(session);
+  } catch (error) {
+    session.lockedRoute = false;
+    throw error;
   }
 }
 
@@ -271,6 +287,10 @@ export const api = {
     const q = new URLSearchParams(params).toString();
     return request(`/admin/blueprint${q ? `?${q}` : ''}`, { signal });
   },
+  updatePincode: (zoneId, pin, remove) => request(
+    `/admin/zones/${encodeURIComponent(zoneId)}/pincodes/${encodeURIComponent(pin)}`,
+    { method: remove ? 'DELETE' : 'PUT' }
+  ),
   assignZoneOrDriver: (payload) => request('/admin/assign-zone', {
     method: 'POST',
     body: JSON.stringify(payload)
@@ -344,6 +364,9 @@ export const api = {
   checkDelivery: (pin, signal) => request('/shop/delivery/' + encodeURIComponent(pin), { signal, public: true }),
   getProductReviews: (id, page = 1, signal) => request('/shop/products/' + encodeURIComponent(id) + '/reviews?page=' + page, { signal }),
   getOwnProductReview: (id, signal) => request('/shop/products/' + encodeURIComponent(id) + '/reviews/mine', { signal }),
+  reportReview: (id, review, reason) => request('/shop/products/' + encodeURIComponent(id) + '/reviews/' + encodeURIComponent(review) + '/report', {
+    method: 'POST', body: JSON.stringify({ reason })
+  }),
   saveProductReview: (id, review) => request('/shop/products/' + encodeURIComponent(id) + '/reviews/mine', {
     method: 'PUT', body: JSON.stringify(review)
   }),

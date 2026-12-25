@@ -2,11 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
-import { api, enableLockedScreenSession } from '../api/client';
+import { api, setLockedScreenSession } from '../api/client';
 import { deliveryDate } from './dates';
 
 const TASK = 'daily-milk-courier-location';
 const STORAGE_KEY = '@daily_milk_tracking_session';
+const STOP_KEY = '@daily_milk_pending_tracking_stop';
 const OPTIONS = { accuracy: Location.Accuracy.BestForNavigation, timeInterval: 2000, distanceInterval: 0 };
 const fixes = new Map();
 const listeners = new Set();
@@ -17,6 +18,7 @@ let loading;
 let upload;
 let changing = false;
 let stopRequested = false;
+let pendingStop;
 
 function publishState(patch) {
   state = { ...state, ...patch };
@@ -25,7 +27,13 @@ function publishState(patch) {
 
 async function loadContext() {
   if (context !== undefined) return context;
-  loading ||= AsyncStorage.getItem(STORAGE_KEY).then(value => value ? JSON.parse(value) : null).catch(() => null);
+  // A pending stop takes precedence if the app exited during native cleanup.
+  loading ||= Promise.all([AsyncStorage.getItem(STORAGE_KEY), AsyncStorage.getItem(STOP_KEY)])
+    .then(([raw, stopped]) => {
+      const session = raw ? JSON.parse(raw) : null;
+      if (session && stopped && JSON.parse(stopped).sessionId === session.sessionId) return null;
+      return session;
+    }).catch(() => null);
   const stored = await loading;
   if (context === undefined) context = stored;
   return context;
@@ -53,12 +61,74 @@ async function stopCapture() {
   }
 }
 
+async function cleanDevice(session) {
+  const cleanup = [AsyncStorage.removeItem(STORAGE_KEY), stopCapture()];
+  if (session.background) cleanup.push(setLockedScreenSession(false));
+  const results = await Promise.allSettled(cleanup);
+  return results.every(result => result.status === 'fulfilled');
+}
+
 async function clearSession(session) {
   if (context && context !== session) return;
   context = null;
   fixes.clear();
   publishState({ session: null, lastFixAt: null, message: '' });
-  await Promise.allSettled([AsyncStorage.removeItem(STORAGE_KEY), stopCapture()]);
+  if (!await cleanDevice(session)) {
+    publishState({ message: 'Location uploads stopped. Check device permissions if the location indicator remains on.' });
+    return false;
+  }
+  return true;
+}
+
+async function endSession(session) {
+  if (context && context !== session) return;
+  pendingStop = session;
+  const saved = AsyncStorage.setItem(STOP_KEY, JSON.stringify(session)).catch(() => {});
+  const cleaned = await clearSession(session);
+  await saved;
+  await retryStop(cleaned === true);
+}
+
+export async function retryStop(cleaned = false) {
+  if (pendingStop === undefined) {
+    const saved = await AsyncStorage.getItem(STOP_KEY).catch(() => null);
+    if (pendingStop === undefined) {
+      try { pendingStop = saved ? JSON.parse(saved) : null; } catch { pendingStop = null; }
+    }
+  }
+  const session = pendingStop;
+  if (!session) return;
+  const done = cleaned || Boolean(context) || await cleanDevice(session);
+  try {
+    if (isCurrent(session)) await send('stop', sessionPayload(session));
+  } catch (error) {
+    if (error.status !== 401 && error.status !== 403 && error.status !== 404) throw error;
+  }
+  if (!done) throw new Error('Check location permissions. MilkBee will retry stopping the location service.');
+  if (pendingStop === session) {
+    pendingStop = null;
+    await AsyncStorage.removeItem(STOP_KEY).catch(() => {});
+  }
+}
+
+function precise(permission) {
+  return permission.granted && permission.ios?.accuracy !== 'reduced'
+    && (!permission.android?.accuracy || permission.android.accuracy === 'fine');
+}
+
+// Re-check settings changed while the app was away, including an OS-stopped service.
+export async function checkSharing() {
+  if (Platform.OS === 'web' || changing) return;
+  const session = await loadContext();
+  if (!session || changing) return;
+  const foreground = await Location.getForegroundPermissionsAsync();
+  const background = session.background && await Location.getBackgroundPermissionsAsync();
+  const allowed = precise(foreground) && await Location.hasServicesEnabledAsync()
+    && (!session.background || (background.granted && (!background.ios || background.ios.scope === 'always')
+      && await Location.hasStartedLocationUpdatesAsync(TASK)));
+  if (context !== session || changing || (allowed && isCurrent(session))) return;
+  await endSession(session).catch(() => {});
+  publishState({ message: 'Sharing stopped. Check location settings and start sharing again.' });
 }
 
 function isCurrent(session) {
@@ -90,7 +160,7 @@ async function uploadFixes(session) {
       publishState({ session, lastFixAt: result.lastFixAt, message: messages[result.reason] || '' });
     } catch (error) {
       if (context !== session) return;
-      if (error.status && error.status < 500 && error.status !== 429) {
+      if (error.status && error.status < 500 && ![408, 429].includes(error.status)) {
         await clearSession(session);
         publishState({ message: error.message });
       } else {
@@ -103,9 +173,12 @@ async function uploadFixes(session) {
 
 async function receive(locations) {
   const session = await loadContext();
-  if (!session) return;
+  if (!session) {
+    if (!changing) await stopCapture().catch(() => {});
+    return;
+  }
   if (!isCurrent(session)) {
-    await clearSession(session);
+    await endSession(session).catch(() => {});
     return;
   }
   if (stopRequested) return;
@@ -125,6 +198,7 @@ if (Platform.OS !== 'web') {
   TaskManager.defineTask(TASK, async ({ data, error }) => {
     if (error) {
       publishState({ message: error.message });
+      await checkSharing().catch(() => {});
       return;
     }
     await receive(data?.locations || []);
@@ -136,14 +210,29 @@ export function subscribeToSharing(listener) {
   listener(state);
   loadContext().then(async session => {
     if (!session || context !== session || changing) return;
-    const capturing = !session.background || await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false);
+    await checkSharing().catch(() => {});
     if (context !== session || changing) return;
-    if (!isCurrent(session) || !capturing) {
-      await clearSession(session);
-      await send('stop', sessionPayload(session)).catch(() => {});
+    if (!isCurrent(session)) {
+      await endSession(session).catch(() => {});
     } else if (!state.session) publishState({ session });
   });
   return () => listeners.delete(listener);
+}
+
+async function requestLocationAccess() {
+  if (Platform.OS !== 'web') return Location.requestForegroundPermissionsAsync();
+  // Embedded browsers can leave the permission prompt unresolved indefinitely.
+  let timer;
+  try {
+    return await Promise.race([
+      Location.requestForegroundPermissionsAsync(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Location access timed out. Check your browser permissions and try again.')), 15000);
+      })
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function startSharing(route, owner) {
@@ -153,14 +242,19 @@ export async function startSharing(route, owner) {
   let session;
   try {
     if (await loadContext()) return;
-    const permission = await Location.requestForegroundPermissionsAsync();
-    if (!permission.granted) throw new Error('Allow precise location in device settings to start sharing.');
+    await retryStop();
+    const permission = await requestLocationAccess();
+    if (!precise(permission)) {
+      throw Object.assign(new Error('Allow precise location in device settings to start sharing.'), { settings: true });
+    }
+    if (Platform.OS !== 'web' && !await Location.hasServicesEnabledAsync()) {
+      throw Object.assign(new Error('Turn on device location services to start sharing.'), { settings: true });
+    }
+    if (stopRequested) return;
     let background = false;
-    if (Platform.OS !== 'web' && await TaskManager.isAvailableAsync()) {
+    if (Platform.OS !== 'web' && await TaskManager.isAvailableAsync().catch(() => false)) {
       const permission = await Location.requestBackgroundPermissionsAsync().catch(() => null);
-      if (permission?.granted) {
-        background = await enableLockedScreenSession().then(() => true, () => false);
-      }
+      background = Boolean(permission?.granted && (!permission.ios || permission.ios.scope === 'always'));
     }
     if (stopRequested) return;
     const { driverId, targetDate: date } = route;
@@ -168,12 +262,12 @@ export async function startSharing(route, owner) {
     session = { ...result, owner, driverId, date, background };
     context = session;
     if (stopRequested) {
-      await clearSession(session);
-      await send('stop', sessionPayload(session)).catch(() => {});
+      await endSession(session).catch(() => {});
       return;
     }
     if (background) {
       try {
+        await setLockedScreenSession(true);
         await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(session));
         await Location.startLocationUpdatesAsync(TASK, {
           ...OPTIONS,
@@ -186,27 +280,45 @@ export async function startSharing(route, owner) {
             killServiceOnDestroy: true
           }
         });
+        if (!await Location.hasStartedLocationUpdatesAsync(TASK)) throw new Error('Background tracking did not start.');
       } catch {
         await stopCapture().catch(() => {});
+        await setLockedScreenSession(false).catch(() => {});
         await AsyncStorage.removeItem(STORAGE_KEY).catch(() => {});
         session.background = false;
       }
     }
-    if (!session.background) {
+    if (Platform.OS === 'web') {
+      // Browser watch IDs are opaque and can differ from Expo's internal subscription IDs.
+      const id = navigator.geolocation.watchPosition(position => {
+        if (context === session) void receive([position]);
+      }, error => {
+        if (context !== session) return;
+        if (error.code === 1) {
+          void endSession(session).catch(() => {});
+          publishState({ message: 'Location permission was revoked. Allow location to share again.' });
+        } else {
+          publishState({ message: 'GPS unavailable. Waiting for a reliable reading.' });
+        }
+      }, { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 });
+      watcher = { remove: () => navigator.geolocation.clearWatch(id) };
+    } else if (!session.background) {
       watcher = await Location.watchPositionAsync(OPTIONS, location => {
-        void receive([location]);
-      }, message => publishState({ message }));
+        if (context === session) void receive([location]);
+      }, message => {
+        if (context !== session) return;
+        publishState({ message });
+        void checkSharing().catch(() => {});
+      });
     }
     if (stopRequested) {
-      await clearSession(session);
-      await send('stop', sessionPayload(session)).catch(() => {});
+      await endSession(session).catch(() => {});
       return;
     }
     publishState({ session, lastFixAt: null, message: '' });
   } catch (error) {
     if (session) {
-      await clearSession(session);
-      await send('stop', sessionPayload(session)).catch(() => {});
+      await endSession(session).catch(() => {});
     }
     throw error;
   } finally {
@@ -222,6 +334,5 @@ export async function stopSharing() {
   }
   const session = await loadContext();
   if (!session) return;
-  await clearSession(session);
-  await send('stop', sessionPayload(session));
+  await endSession(session);
 }

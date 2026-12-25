@@ -24,6 +24,7 @@ export default function InventoryReviews({ productId }) {
       : result.reviews.length ? result.reviews.map(review => <View key={review.id} style={styles.record}>
         <Text style={styles.heading}>{review.rating}/5{review.title ? ' · ' + review.title : ''}</Text>
         <Text style={styles.muted}>{review.body}</Text>
+        {review.reports > 0 && <Text style={styles.heading}>Reported {review.reports} × · {review.reasons.join(', ')}</Text>}
         {selected === review.id ? <>
           <Input label="Moderation reason" value={reason} onChangeText={setReason} maxLength={240} readOnly={busy} />
           <View style={styles.actions}>

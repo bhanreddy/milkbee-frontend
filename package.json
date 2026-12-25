@@ -1,17 +1,41 @@
 {
-  "name": "milkbee-frontend",
-  "version": "1.0.0",
+  "name": "daily-milk-suite",
   "private": true,
-  "type": "module",
+  "version": "1.0.0",
+  "description": "MilkBee storefront, Expo app, and Express API",
   "scripts": {
-    "dev": "cf dev",
-    "build": "cf build",
-    "deploy": "cf deploy",
-    "build:web": "npm ci --prefix mobile --no-audit --no-fund && npm run build:web --prefix mobile"
+    "dev": "npm run dev:cloudflare",
+    "build": "npm run build:cloudflare",
+    "deploy": "npm run deploy:cloudflare --",
+    "build:web": "node scripts/build-web.mjs",
+    "build:cloudflare": "cf build",
+    "deploy:cloudflare": "cf deploy",
+    "dev:cloudflare": "cf dev",
+    "test:cloudflare": "node --test cloudflare/*.test.mjs",
+    "start": "npm start --prefix backend",
+    "dev:backend": "cd backend && node --watch server.js",
+    "start:backend": "cd backend && node server.js",
+    "dev:mobile": "cd mobile && npx expo start",
+    "mobile:ios": "cd mobile && npx expo start --ios",
+    "mobile:android": "cd mobile && npx expo start --android",
+    "mobile:web": "cd mobile && npx expo start --web",
+    "dev:demo": "cd backend && DATA_MODE=demo node --watch server.js"
   },
+  "keywords": [
+    "react-native",
+    "expo",
+    "express",
+    "nodejs",
+    "dairy",
+    "subscription",
+    "estate-milk"
+  ],
+  "license": "ISC",
   "devDependencies": {
-    "@cloudflare/vite-plugin": "2.0.0-rc.6",
-    "cf": "1.0.0-rc.6",
-    "vite": "8.4.0"
-  }
+    "@cloudflare/vite-plugin": "2.2.3",
+    "cf": "1.4.0",
+    "miniflare": "5.20261217.1",
+    "vite": "8.4.6"
+  },
+  "type": "module"
 }

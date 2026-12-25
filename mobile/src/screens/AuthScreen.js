@@ -16,6 +16,7 @@ import { ScreenHeader } from '../components/Storefront';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Colors } from '../theme/colors';
 import { useAuth } from '../context/AuthContext';
+import PrivacyLinks from '../components/PrivacyLinks';
 import DeliveryWindows, { useDeliveryWindows } from '../components/DeliveryWindows';
 
 import { staffDestination as validateStaffDestination } from '../components/StaffScreen';
@@ -36,7 +37,7 @@ export default function AuthScreen() {
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
-  const [city, setCity] = useState('Hyderabad');
+  const [city, setCity] = useState('Jadcherla');
   const [pincode, setPincode] = useState('');
   const [referralCode, setReferralCode] = useState(typeof params.ref === 'string' ? params.ref.slice(0, 80) : '');
   const [deliverySlot, setDeliverySlot] = useState('');
@@ -98,7 +99,9 @@ export default function AuthScreen() {
       }
     } catch (err) {
       const raw = err.message || '';
-      if (raw.toLowerCase().includes('invalid login credentials')) {
+      if (/failed to fetch|network request failed|load failed|aborted/i.test(raw)) {
+        setErrorMessage('Cannot reach MilkBee. Check that the server is running and try again.');
+      } else if (raw.toLowerCase().includes('invalid login credentials')) {
         setErrorMessage('The email or password is incorrect.');
       } else {
         setErrorMessage(raw || 'Unable to authenticate. Please check your connection and credentials.');
@@ -203,7 +206,7 @@ export default function AuthScreen() {
                 setEmail(text);
                 if (errorMessage) setErrorMessage('');
               }}
-              placeholder="e.g. aditi@jubileehills.in"
+              placeholder="e.g. aditi@example.com"
               placeholderTextColor={Colors.textMuted}
               autoCapitalize="none"
               keyboardType="email-address"
@@ -294,7 +297,7 @@ export default function AuthScreen() {
                     style={styles.input}
                     value={city}
                     onChangeText={setCity}
-                    placeholder="Hyderabad"
+                    placeholder="Jadcherla"
                     placeholderTextColor={Colors.textMuted}
                   />
                 </View>
@@ -304,16 +307,16 @@ export default function AuthScreen() {
                     style={styles.input}
                     value={pincode}
                     onChangeText={setPincode}
-                    placeholder="500033"
+                    placeholder="509301"
                     placeholderTextColor={Colors.textMuted}
                     keyboardType="number-pad"
                   />
                 </View>
+              </View>
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>REFERRAL CODE (OPTIONAL)</Text>
                 <TextInput style={styles.input} value={referralCode} onChangeText={setReferralCode}
                   autoCapitalize="characters" maxLength={80} placeholder="Referral code" />
-              </View>
               </View>
 
               {/* Delivery Window */}
@@ -322,6 +325,7 @@ export default function AuthScreen() {
             </>
           )}
 
+          <PrivacyLinks />
           {/* Submit Button */}
           <TouchableOpacity
             style={[styles.submitBtn, submitting && { opacity: 0.7 }]}
@@ -346,7 +350,7 @@ export default function AuthScreen() {
         {/* Footer Guarantee */}
         <View style={styles.footerNote}>
           <Text style={styles.footerText}>MilkBee · Single-Origin Raw Estate Dairy</Text>
-          <Text style={styles.footerSub}>Doorstep cold delivery across Jubilee Hills & Madhapur</Text>
+          <Text style={styles.footerSub}>Doorstep cold delivery in Jadcherla</Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

@@ -1,0 +1,24 @@
+# Build only the Android client from this repository.
+/*
+!/mobile
+/mobile/*
+!/mobile/src
+!/mobile/assets
+!/mobile/public
+!/mobile/scripts
+!/mobile/index.js
+!/mobile/package.json
+!/mobile/package-lock.json
+!/mobile/app.json
+!/mobile/google-services.json
+!/mobile/eas.json
+!/mobile/jsconfig.json
+**/.env*
+**/*.jks
+**/*.keystore
+**/*.pem
+**/*.p8
+**/*.key
+**/credentials.json
+**/*service-account*.json
+**/.DS_Store

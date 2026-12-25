@@ -95,7 +95,7 @@ export default function DailyOrderScreen() {
   const deliveryValid = validDate(date, tomorrow);
   const nameError = name.trim() ? '' : 'Enter the recipient’s name.';
   const phoneError = /^[6-9]\d{9}$/.test(phone.trim()) ? '' : 'Enter a valid 10-digit mobile number.';
-  const pinError = /^\d{6}$/.test(pincode.trim()) ? '' : 'Enter a 6-digit PIN code.';
+  const pinError = /^[1-9]\d{5}$/.test(pincode.trim()) ? '' : 'Enter a 6-digit PIN code starting with 1–9.';
   const addressError = address.trim() ? '' : 'Enter the delivery address.';
   const detailsValid = !nameError && !phoneError && !pinError && !addressError;
   const showAddressInputs = canOrder && (editAddress || !detailsValid);
@@ -274,7 +274,7 @@ export default function DailyOrderScreen() {
                 <View style={styles.contactRow}>
                   <OrderField style={styles.contactField} label="Mobile number" value={phone} onChangeText={setPhone} onFocus={beginAddressEdit} placeholder="10-digit number"
                     keyboardType="phone-pad" autoComplete="tel-national" maxLength={10} editable={!submitting} error={attempted && phoneError} />
-                  <OrderField style={styles.contactField} label="PIN code" value={pincode} onChangeText={setPincode} onFocus={beginAddressEdit} placeholder="6 digits"
+                  <OrderField style={styles.contactField} label="PIN code" value={pincode} onChangeText={value => { setPincode(value); setBookingError(''); }} onFocus={beginAddressEdit} placeholder="6 digits"
                     keyboardType="number-pad" autoComplete="postal-code" maxLength={6} editable={!submitting} error={attempted && pinError} />
                 </View>
                 <OrderField label="Street address" value={address} onChangeText={setAddress} onFocus={beginAddressEdit} multiline editable={!submitting}
@@ -312,7 +312,7 @@ export default function DailyOrderScreen() {
           </View>
         </View>
       </ScrollView>
-      <View style={styles.footer}>
+      <View style={[styles.footer, { paddingBottom: insets.bottom }]}>
         <View style={styles.footerInner}>
           {bookingError ? <Text accessibilityRole="alert" style={styles.bookingError}>{bookingError}</Text> : null}
           <View style={styles.checkoutRow}>

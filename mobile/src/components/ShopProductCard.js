@@ -87,8 +87,8 @@ export default memo(function ShopProductCard({ product, cartCount, onOpen, onAdd
 
   const content = <>
     <View style={[styles.image, compact && styles.imageCompact]}>
-      <Animated.View style={[StyleSheet.absoluteFillObject, { transform: [{ scale }] }]}>
-        <Photo uri={product.image} style={StyleSheet.absoluteFillObject} />
+      <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale }] }]}>
+        <Photo uri={product.image} style={StyleSheet.absoluteFill} />
       </Animated.View>
       {stock || cartLabel ? <View pointerEvents="none" style={styles.badges}>
         {stock ? <Text nativeID={`${cardId}-stock`} style={[styles.badge, type.strong, product.status === 'sold_out' && styles.soldOut]}>{stock}</Text> : null}

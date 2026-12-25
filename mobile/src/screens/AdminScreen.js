@@ -9,9 +9,9 @@ import {
   ScrollView,
   TouchableOpacity,
   RefreshControl,
-  Modal,
-  Linking
+  Modal
 } from 'react-native';
+import { callCustomer, dialNumber, destination, openMaps } from '../utils/deliveryLinks';
 import { Alert } from '../utils/alerts';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { photoSource, deliveryLabel, money } from '../components/Storefront';
@@ -37,6 +37,12 @@ const pageInfo = {
 };
 
 const manifestPageSize = 20;
+function collectionState(item) {
+  if (!item.isCOD) return null;
+  if (item.codCollected || item.statusCode === 'delivered') return 'paid';
+  return item.statusCode === 'pending' ? 'due' : 'uncollected';
+}
+
 const collectionLabels = { due: 'Cash due', paid: 'Cash collected' };
 
 const statusInfo = {
@@ -44,11 +50,11 @@ const statusInfo = {
   delivered: ['Delivered', 'success'], issue: ['Issues', 'danger'], paused: ['Paused', 'info']
 };
 
-// Geographic bounding box for Western Hyderabad Delivery Corridor
+// Geographic bounding box for Jadcherla and historical routes
 const GEO_BOUNDS = {
-  minLat: 17.390,
+  minLat: 16.70,
   maxLat: 17.510,
-  minLng: 78.310,
+  minLng: 78.08,
   maxLng: 78.450
 };
 
@@ -183,6 +189,66 @@ const THEME_OPTIONS = [
   { id: 'slate', label: 'Slate', bg: '#1B2A38', accent: '#64DFDF', badgeBg: 'rgba(100, 223, 223, 0.22)', badgeColor: '#72EFDD' }
 ];
 
+function DeliveryPincodes({ zones, onChange }) {
+  const [zoneId, setZoneId] = useState('zone-jadcherla');
+  const [pin, setPin] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const zone = zones.find(item => item.id === zoneId) || zones[0];
+
+  async function save(value, remove = false) {
+    setSaving(true);
+    setError('');
+    try {
+      const result = await api.updatePincode(zone.id, value, remove);
+      onChange(result.zones);
+      if (!remove) setPin('');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function confirmDelete(value) {
+    Alert.alert(`Delete PIN code ${value}?`,
+      `New orders and subscriptions for ${value} in ${zone.name} will stop. Existing bookings will stay scheduled.`, [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: () => save(value, true) }
+      ]);
+  }
+
+  return <View style={[styles.mapSectionCard, { gap: 12 }]}>
+    <Text style={styles.mapSectionTitle}>Delivery PIN codes</Text>
+    <View style={styles.pinRow}>
+      {zones.filter(item => item.id === 'zone-jadcherla' || item.pincodes?.length).map(item => <TouchableOpacity key={item.id} disabled={saving}
+        accessibilityRole="button" accessibilityState={{ selected: item.id === zone.id }}
+        style={[styles.filterChip, item.id === zone.id && styles.filterChipActive]}
+        onPress={() => { setZoneId(item.id); setPin(''); setError(''); }}>
+        <Text style={[styles.filterChipText, item.id === zone.id && styles.filterChipTextActive]}>{item.name}</Text>
+      </TouchableOpacity>)}
+    </View>
+    {zone ? <>
+      <View style={styles.pinRow}>
+        <TextInput accessibilityLabel={`New PIN code for ${zone.name}`} placeholder="6-digit PIN code"
+          keyboardType="number-pad" editable={!saving} value={pin} onChangeText={setPin}
+          style={[styles.formInput, { flex: 1, minWidth: 128, minHeight: 44 }]} />
+        <StoreButton icon="add" label="Add PIN" disabled={saving || !/^[1-9]\d{5}$/.test(pin.trim())}
+          onPress={() => save(pin.trim())} />
+      </View>
+      {error ? <AdminNotice message={error} /> : null}
+      <View style={styles.pinRow}>
+        {zone.pincodes?.length ? zone.pincodes.map(value =>
+          <TouchableOpacity key={value} accessibilityLabel={`Delete PIN code ${value}`} accessibilityRole="button"
+            disabled={saving} style={styles.pinChip} onPress={() => confirmDelete(value)}>
+            <Text style={styles.filterChipText}>{value}</Text>
+            <Ionicons name="trash-outline" size={16} color={C.ink} />
+          </TouchableOpacity>) : <Text style={styles.dateLabel}>No PIN codes available in this zone.</Text>}
+      </View>
+    </> : <Text style={styles.dateLabel}>No delivery zones available.</Text>}
+  </View>;
+}
+
 export default function AdminScreen({ section }) {
   const insets = useSafeAreaInsets();
   const { contentWidth } = useAdminLayout();
@@ -291,7 +357,7 @@ export default function AdminScreen({ section }) {
             try {
               const { cards } = await api.deleteHeroCard(cardId);
               setHeroCards(cards);
-              setFeedback({ message: 'Showcase card removed from the customer home screen.' });
+              setFeedback({ message: 'Showcase card removed.' });
             } catch (err) {
               setFeedback({ message: err.message || 'Could not delete card.', failure: true });
             }
@@ -321,7 +387,7 @@ export default function AdminScreen({ section }) {
 
       setHeroCards(res.cards);
       setShowAddCardModal(false);
-      setFeedback({ message: 'The customer home screen now shows the updated card.' });
+      setFeedback({ message: 'Showcase card saved. Enable Promotions in Home screen settings to display up to six cards.' });
     } catch (err) {
       setCardError(err.message || 'Could not save the card.');
     } finally {
@@ -352,6 +418,17 @@ export default function AdminScreen({ section }) {
     const clampedY = Math.max(0.06, Math.min(0.94, yPct)) * mapHeight;
     return { x: clampedX, y: clampedY };
   };
+
+  // Nearby stops share a numbered label on the print schematic. Unlocated stops stay in the directory.
+  const blueprintPins = [];
+  for (const stop of blueprintData?.customerList || []) {
+    const { lat, lng } = stop.point || {};
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const { x, y } = projectCoords(lat, lng, 100, 240);
+    const nearby = blueprintPins.find(pin => Math.abs(pin.x - x) < 10 && Math.abs(pin.y - y) < 26);
+    if (nearby) nearby.numbers.push(stop.sequence);
+    else blueprintPins.push({ x, y, id: stop.id, symbol: stop.symbol, numbers: [stop.sequence] });
+  }
 
   const handleAssign = async driverId => {
     if (saveAssignmentLock.current || (!assigningZone && !assigningStop)) return;
@@ -402,7 +479,7 @@ export default function AdminScreen({ section }) {
     if (stop && item.id !== stop) return false;
     if (manifestStatus === 'unassigned' && (item.statusCode !== 'pending' || item.driverId)) return false;
     if (!['unassigned', 'all', item.statusCode].includes(manifestStatus)) return false;
-    if (collectionFilter && (!item.isCOD || (item.codCollected || item.statusCode === 'delivered' ? 'paid' : 'due') !== collectionFilter)) return false;
+    if (collectionFilter && collectionState(item) !== collectionFilter) return false;
     return !query || [item.sourceId, item.recipient, item.phone, item.address, item.zone, item.van, item.assignedDriver, item.product]
       .some(value => String(value ?? '').toLowerCase().includes(query));
   }) : [];
@@ -460,7 +537,7 @@ export default function AdminScreen({ section }) {
           <View style={styles.showcaseSectionHeader}>
             <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={styles.mapSectionTitle}>Featured cards</Text>
-              <Text style={styles.showcaseSectionSubtitle}>{heroCards.length} on the home screen</Text>
+              <Text style={styles.showcaseSectionSubtitle}>{heroCards.length} saved · Up to 6 shown when Promotions is enabled</Text>
             </View>
             <TouchableOpacity
               style={styles.addCardBtn}
@@ -491,7 +568,7 @@ export default function AdminScreen({ section }) {
                   <View style={[styles.heroAdminCardThumb, { backgroundColor: card.bg || Colors.primaryDark }]}>
                     <Image
                       source={photoSource(card.image || '/assets/morning-milk.jpg')}
-                      style={StyleSheet.absoluteFillObject}
+                      style={StyleSheet.absoluteFill}
                       resizeMode="cover"
                     />
                   </View>
@@ -538,10 +615,12 @@ export default function AdminScreen({ section }) {
         {/* =========================================================================
             SECTION 1: INTERACTIVE TOWN-WIDE CUSTOMER DISTRIBUTION MAP
             ========================================================================= */}
-        {section === 'zones' && dateReady ? <><View style={styles.mapSectionCard}>
+        {section === 'zones' && dateReady ? <>
+          <DeliveryPincodes zones={mapData.zones} onChange={zones => setMapData(current => ({ ...current, zones }))} />
+          <View style={styles.mapSectionCard}>
           <View style={styles.mapSectionHeader}>
             <View>
-              <Text style={styles.mapSectionTitle}>Hyderabad delivery corridor</Text>
+              <Text style={styles.mapSectionTitle}>Delivery map</Text>
               <Text style={styles.dateLabel}>Route schematic</Text>
             </View>
             <View style={styles.countsPillsRow}>
@@ -613,7 +692,7 @@ export default function AdminScreen({ section }) {
           {/* Interactive Town Vector Map Canvas */}
           <View style={[styles.mapCanvas, { width: mapCanvasWidth, height: mapCanvasHeight }]}>
             {/* Blueprint Grid Lines Background */}
-            <View style={styles.gridOverlay}>
+            <View style={StyleSheet.absoluteFill}>
               {Array.from({ length: 9 }).map((_, i) => (
                 <View key={`h-${i}`} style={[styles.gridLineH, { top: (mapCanvasHeight / 8) * i }]} />
               ))}
@@ -778,7 +857,8 @@ export default function AdminScreen({ section }) {
               <View style={styles.drawerActionBtns}>
                 <TouchableOpacity
                   style={styles.drawerCallBtn}
-                  onPress={() => Linking.openURL(`tel:${selectedCustomer.phone}`)}
+                  disabled={!dialNumber(selectedCustomer.phone)}
+                  onPress={() => callCustomer(selectedCustomer.phone)}
                   activeOpacity={0.8}
                 >
                   <Ionicons name="call" size={16} color={Colors.primary} />
@@ -787,10 +867,8 @@ export default function AdminScreen({ section }) {
 
                 <TouchableOpacity
                   style={styles.drawerNavBtn}
-                  onPress={() => {
-                    const { lat, lng } = selectedCustomer.coordinates;
-                    Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`);
-                  }}
+                  disabled={!destination(selectedCustomer)}
+                  onPress={() => openMaps(selectedCustomer)}
                   activeOpacity={0.8}
                 >
                   <Ionicons name="navigate" size={16} color={Colors.white} />
@@ -887,7 +965,8 @@ export default function AdminScreen({ section }) {
           {pageStops.map(item => {
             const [label, tone] = item.statusCode === 'pending' && !item.driverId ? statusInfo.unassigned
               : statusInfo[item.statusCode] ?? [item.status, 'quiet'];
-            const cashCollected = item.codCollected || item.statusCode === 'delivered';
+            const payment = collectionState(item);
+            const cashLabel = payment === 'paid' ? 'Paid' : payment === 'due' ? `${money(item.amountDue)} COD` : 'Uncollected';
             return <View key={item.id} style={[styles.manifestRow, tableLayout && styles.manifestRowWide]}>
               <View style={styles.stopCopy}>
                 <View style={styles.rowTop}>
@@ -900,7 +979,7 @@ export default function AdminScreen({ section }) {
               </View>
               <View style={styles.stopCopy}>
                 <Text style={styles.itemProduct}>{item.product} · {item.quantity}</Text>
-                <Text style={styles.dateLabel}>{item.slot}{item.isCOD ? ` · ${cashCollected ? 'Paid' : `${money(item.amountDue)} COD`}` : ''}</Text>
+                <Text style={styles.dateLabel}>{item.slot}{payment ? ` · ${cashLabel}` : ''}</Text>
                 {item.items?.map((pack, index) => <Text key={pack.variantId || index} style={styles.dateLabel}>
                   {pack.quantity} × {pack.name}{pack.label ? ` · ${pack.label}` : ''}
                 </Text>)}
@@ -1038,7 +1117,7 @@ export default function AdminScreen({ section }) {
                     TOWN-WIDE MILK DISTRIBUTION MASTER BLUEPRINT
                   </Text>
                   <Text style={[styles.archSubtitle, blueprintTheme === 'blueprint' ? { color: 'rgba(255,255,255,0.8)' } : { color: '#333333' }]}>
-                    Region: Western Hyderabad Corridor · Target Dispatch: {blueprintData?.blueprintMeta?.targetDate || 'Tomorrow Dawn'}
+                    Delivery routes · Target Dispatch: {blueprintData?.blueprintMeta?.targetDate || 'Tomorrow Dawn'}
                   </Text>
                 </View>
                 <View style={styles.archSpecsCol}>
@@ -1060,7 +1139,7 @@ export default function AdminScreen({ section }) {
                 blueprintTheme === 'blueprint' ? styles.mapBoxNavy : styles.mapBoxWhite
               ]}>
                 {/* Architectural Coordinate Grid Lines */}
-                <View style={styles.gridOverlay}>
+                <View style={StyleSheet.absoluteFill}>
                   {Array.from({ length: 8 }).map((_, i) => (
                     <View
                       key={`bh-${i}`}
@@ -1092,21 +1171,20 @@ export default function AdminScreen({ section }) {
                 <View style={[styles.roadHitecMain, { borderColor: blueprintTheme === 'blueprint' ? Colors.goldLine : 'rgba(0,0,0,0.2)' }]} />
 
                 {/* Milk Drop Coordinate Symbols */}
-                {blueprintData?.customerList?.map((cust) => {
-                  const [lat, lng] = cust.coordinates.split(',').map(Number);
-                  const pos = projectCoords(lat, lng, 100, 240);
+                {blueprintPins.map((pin) => {
                   return (
                     <View
-                      key={cust.id}
+                      key={pin.id}
                       style={[
                         styles.blueprintCustPin,
-                        { left: `${pos.x}%`, top: pos.y, transform: [{ translateX: -12 }, { translateY: -12 }] },
+                        { [pin.x > 50 ? 'right' : 'left']: `${Math.max(0, Math.min(pin.x, 100 - pin.x) - 3)}%`,
+                          top: pin.y - 12 },
                         blueprintTheme === 'blueprint' ? styles.custPinNavy : styles.custPinWhite
                       ]}
                     >
-                      <Text style={{ fontSize: 13 }}>{cust.symbol}</Text>
+                      <Text style={{ fontSize: 13 }}>{pin.numbers.length === 1 ? pin.symbol : '●'}</Text>
                       <Text style={[styles.custPinNum, blueprintTheme === 'blueprint' ? { color: Colors.amberLight } : { color: '#000000' }]}>
-                        #{cust.sequence}
+                        {pin.numbers.length > 4 ? `${pin.numbers.length} stops` : '#' + pin.numbers.join(', #')}
                       </Text>
                     </View>
                   );
@@ -1447,7 +1525,7 @@ export default function AdminScreen({ section }) {
               <Feedback message={cardError} failure />
               <View style={styles.modalActionsRow}>
                 <StoreButton label="Cancel" tone="light" disabled={savingCard} onPress={() => setShowAddCardModal(false)} />
-                <StoreButton label={savingCard ? 'Saving…' : editingCardId ? 'Save changes' : 'Publish showcase card'}
+                <StoreButton label={savingCard ? 'Saving…' : editingCardId ? 'Save changes' : 'Save showcase card'}
                   icon="checkmark" disabled={savingCard} onPress={handleSaveHeroCard} />
               </View>
             </ScrollView>
@@ -1505,6 +1583,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   // Map Section
+  pinRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  pinChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, paddingHorizontal: 12,
+    backgroundColor: C.canvas, borderColor: C.line, borderWidth: 1, borderRadius: 10
+  },
   mapSectionCard: {
     backgroundColor: C.surface,
     borderRadius: 18,
@@ -1618,9 +1701,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     borderWidth: 1.5,
     borderColor: Colors.goldLine,
-  },
-  gridOverlay: {
-    ...StyleSheet.absoluteFillObject,
   },
   gridLineH: {
     position: 'absolute',

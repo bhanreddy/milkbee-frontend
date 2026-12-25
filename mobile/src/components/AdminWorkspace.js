@@ -97,7 +97,7 @@ function WorkspaceSearch({ onClose }) {
 
   return <Modal visible transparent animationType="fade" onRequestClose={onClose} onShow={() => input.current?.focus()}>
     <View style={styles.searchOverlay}>
-      <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose} accessibilityRole="button" accessibilityLabel="Dismiss page search" />
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Dismiss page search" />
       <View style={styles.searchDialog} accessibilityViewIsModal>
         <View style={styles.searchHeader}>
           <Text accessibilityRole="header" style={[styles.searchTitle, type.display]}>Find a page</Text>
@@ -166,7 +166,7 @@ function Workspace({ section, children }) {
     {showSearch && <WorkspaceSearch onClose={() => setShowSearch(false)} />}
     {!desktop && showNavigation ? <Modal visible transparent animationType="fade" onRequestClose={() => setShowNavigation(false)}>
       <View style={styles.drawer}>
-        <Pressable style={StyleSheet.absoluteFillObject} onPress={() => setShowNavigation(false)}
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowNavigation(false)}
           accessibilityRole="button" accessibilityLabel="Dismiss navigation" />
         <View accessibilityViewIsModal style={styles.drawerPanel}>
           <Sidebar section={section} onClose={() => setShowNavigation(false)} />

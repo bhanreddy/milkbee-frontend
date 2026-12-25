@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View
+  ActivityIndicator, Animated, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View
 } from 'react-native';
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -28,6 +28,69 @@ function HomeButton({ label, icon, onPress, secondary, style }) {
     <Text style={[styles.buttonText, type.strong, secondary && styles.buttonTextSecondary]}>{label}</Text>
     {icon ? <Ionicons name={icon} size={15} color={secondary ? HomeColors.ink : HomeColors.onForest} /> : null}
   </Pressable>;
+}
+
+function DeliveryCheck() {
+  const type = useHomeType();
+  const [pin, setPin] = useState('');
+  const [result, setResult] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const pending = useRef(null);
+
+  useEffect(() => () => pending.current?.abort(), []);
+
+  function edit(value) {
+    pending.current?.abort();
+    setChecking(false);
+    setResult(null);
+    setPin(value);
+  }
+
+  async function check() {
+    const code = pin.trim();
+    if (!/^[1-9]\d{5}$/.test(code)) {
+      setResult({ error: true, message: 'Enter a valid 6-digit PIN code.' });
+      return;
+    }
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
+    setChecking(true);
+    setResult(null);
+    try {
+      const { serviceable, area } = await api.checkDelivery(code, controller.signal);
+      if (!controller.signal.aborted) {
+        setResult({ message: serviceable
+          ? `We deliver to ${code}${area ? ' (' + area + ')' : ''}.`
+          : `We don’t deliver to ${code} yet.` });
+      }
+    } catch {
+      if (!controller.signal.aborted) setResult({ error: true, message: 'Couldn’t check delivery. Please try again.' });
+    } finally {
+      if (!controller.signal.aborted) setChecking(false);
+    }
+  }
+
+  return <View style={styles.deliveryCheck}>
+    <View style={styles.deliveryRow}>
+      <View style={styles.deliveryTitle}>
+        <Ionicons name="location-outline" size={20} color={HomeColors.forest} />
+        <Text style={[styles.rowTitle, type.display]}>Check delivery</Text>
+      </View>
+      <View style={styles.deliveryForm}>
+        <TextInput accessibilityLabel="Delivery PIN code" placeholder="6-digit PIN code"
+          placeholderTextColor={HomeColors.muted} keyboardType="number-pad" returnKeyType="go"
+          value={pin} onChangeText={edit} onSubmitEditing={check} style={[styles.pinInput, type.body]} />
+        <Pressable accessibilityRole="button" disabled={checking} onPress={check}
+          style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+          <Text style={[styles.buttonText, type.strong]}>{checking ? 'Checking…' : 'Check'}</Text>
+        </Pressable>
+      </View>
+    </View>
+    {result ? <Text accessibilityLiveRegion="polite" style={[styles.pinResult, type.strong, result.error && styles.error]}>
+      {result.message}
+    </Text> : null}
+  </View>;
 }
 
 function HomeRow({ icon, title, detail, dark, gold, compact, onPress, style }) {
@@ -67,8 +130,8 @@ function MilkCard({ product, cardWidth, photoHeight, arrow, type, motion, reveal
       onHoverIn={() => setHovered(true)} onHoverOut={() => setHovered(false)}
       style={({ pressed }) => [styles.milkCard, pressed && styles.pressed]}>
       <View style={[styles.milkPhoto, { height: photoHeight }]}>
-        <Animated.View style={[StyleSheet.absoluteFillObject, { transform: [{ scale: zoom }] }]}>
-          <Photo uri={product.image} style={StyleSheet.absoluteFillObject} />
+        <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: zoom }] }]}>
+          <Photo uri={product.image} style={StyleSheet.absoluteFill} />
         </Animated.View>
       </View>
       <View style={styles.milkCopy}>
@@ -184,12 +247,12 @@ export default function HomeScreen() {
     setShowCoins(true);
   }
 
-  async function invite() {
+  function invite() {
     if (!canOrder || !profile?.referralCode) {
       setSheet(null);
       return router.navigate(canOrder ? '/account' : '/auth');
     }
-    setReferralFeedback(await shareReferral(profile.referralCode));
+    void shareReferral(profile.referralCode, setReferralFeedback);
   }
 
   function book(path, product) {
@@ -221,7 +284,7 @@ export default function HomeScreen() {
     {focused ? <StatusBar style="dark" /> : null}
     <View style={[styles.header, { paddingTop: insets.top + 7, paddingHorizontal: padding }]}>
       <View style={styles.brand}>
-        <Image source={require('../../assets/milkbee-logo.png')} style={styles.logo} accessible={false} />
+        <Image source={require('../../public/assets/milkbee-logo.png')} style={styles.logo} accessible={false} />
         <Text style={[styles.wordmark, type.display, wide && styles.wordmarkWide]} numberOfLines={1}>MilkBee</Text>
       </View>
       <View style={styles.headerActions}>
@@ -237,7 +300,7 @@ export default function HomeScreen() {
       </View>
     </View>
 
-    <ScrollView ref={scroll} showsVerticalScrollIndicator={false} scrollEventThrottle={32}
+    <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} scrollEventThrottle={32}
       onLayout={event => { shelf.current.height = event.nativeEvent.layout.height; revealShelf(); }}
       onScroll={event => {
         if (shelf.current.entered) return;
@@ -262,11 +325,13 @@ export default function HomeScreen() {
             <HomeButton label={home.heroAction} icon={home.heroDestination === 'home-milk' ? 'arrow-down' : 'arrow-forward'} onPress={openHero} />
           </Animated.View>
           <View style={[styles.heroPhoto, wide && styles.heroPhotoWide, stacked && styles.heroPhotoStack]}>
-            <Animated.View style={[StyleSheet.absoluteFillObject, { transform: [{ scale: motionRange(heroPhoto, 1.11, 1) }] }]}>
-              <Photo uri={home.heroImage} style={StyleSheet.absoluteFillObject} />
+            <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ scale: motionRange(heroPhoto, 1.11, 1) }] }]}>
+              <Photo uri={home.heroImage} style={StyleSheet.absoluteFill} />
             </Animated.View>
           </View>
         </View>
+
+        <DeliveryCheck />
 
         {home.referralVisible ? <HomeRow icon="gift-outline" gold title={home.referralTitle} detail={referralSummary(store.referral)}
           onPress={() => { setReferralFeedback(''); setSheet({ referral: true }); }} /> : null}
@@ -350,7 +415,7 @@ export default function HomeScreen() {
     </HomeDetailSheet> : null}
     {sheet?.referral ? <HomeDetailSheet title={home.referralTitle} detail={referralOffer(store.referral)}
       wide={wide} motion={motion} onClose={() => setSheet(null)}>
-      {referralFeedback ? <Text accessibilityLiveRegion="polite" style={[styles.rowDetail, type.body]}>{referralFeedback}</Text> : null}
+      {referralFeedback ? <Text selectable accessibilityLiveRegion="polite" style={[styles.rowDetail, type.body]}>{referralFeedback}</Text> : null}
       <HomeButton label={canOrder ? home.referralAction : 'Sign in to invite friends'} onPress={invite} />
     </HomeDetailSheet> : null}
     {showReport ? <PurityLabModal visible onClose={() => setShowReport(false)} /> : null}
@@ -372,6 +437,13 @@ const styles = StyleSheet.create({
   coinsLabel: { color: HomeColors.onGold, fontSize: 12, flexShrink: 1 },
   account: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   content: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingBottom: 16, gap: 17 },
+  deliveryCheck: { gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: HomeColors.line, backgroundColor: HomeColors.card },
+  deliveryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  deliveryTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  deliveryForm: { flexDirection: 'row', flexBasis: 250, flexGrow: 1, flexShrink: 1, maxWidth: 360, gap: 8 },
+  pinInput: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 10, borderRadius: 9, borderWidth: 1,
+    borderColor: HomeColors.line, color: HomeColors.ink, fontSize: 16 },
+  pinResult: { color: HomeColors.forest, fontSize: 14 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 13, borderRadius: 19, backgroundColor: HomeColors.sage },
   heroWide: { gap: 24, paddingHorizontal: 34, paddingVertical: 24 },
   heroStack: { flexDirection: 'column-reverse', alignItems: 'stretch', gap: 12 },

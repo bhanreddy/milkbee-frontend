@@ -129,7 +129,7 @@ function SubscriptionBuilder({ initialProduct, initialPlan, initialQuantity }) {
   const nameError = name.trim() ? '' : 'Enter the recipient’s name.';
   const addressError = address.trim() ? '' : 'Enter the delivery address.';
   const cityError = city.trim() ? '' : 'Enter the city.';
-  const pinError = /^\d{6}$/.test(pin.trim()) ? '' : 'Enter a 6-digit PIN code.';
+  const pinError = /^[1-9]\d{5}$/.test(pin.trim()) ? '' : 'Enter a 6-digit PIN code starting with 1–9.';
   const phoneError = /^[6-9]\d{9}$/.test(phone.trim()) ? '' : 'Enter a valid 10-digit mobile number.';
   const coinBalance = Math.max(0, coins ?? 0);
   const subtotal = roundMoney((product?.price ?? 0) * quantity * (model?.deliveryCount ?? 0));
@@ -142,7 +142,7 @@ function SubscriptionBuilder({ initialProduct, initialPlan, initialQuantity }) {
     { label: 'Mobile number', value: phone, onChangeText: setPhone, autoComplete: 'tel', keyboardType: 'phone-pad', maxLength: 10, error: attempted && phoneError },
     { label: 'Street address', value: address, onChangeText: setAddress, autoComplete: 'address-line1', multiline: true, maxLength: 300, fullWidth: true, error: attempted && addressError },
     { label: 'City', value: city, onChangeText: setCity, autoComplete: 'address-level2', error: attempted && cityError },
-    { label: 'PIN code', value: pin, onChangeText: setPin, autoComplete: 'postal-code', keyboardType: 'number-pad', maxLength: 6, error: attempted && pinError }
+    { label: 'PIN code', value: pin, onChangeText: value => { setPin(value); setBookingError(''); }, autoComplete: 'postal-code', keyboardType: 'number-pad', maxLength: 6, error: attempted && pinError }
   ];
 
   function openStep(nextStep) {

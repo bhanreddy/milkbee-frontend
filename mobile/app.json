@@ -15,11 +15,22 @@
         "foregroundImage": "./assets/milkbee-adaptive-icon.png"
       },
       "icon": "./assets/milkbee-icon.png",
-      "package": "com.milkbee.delivery"
+      "package": "com.nexsyrusclient.milkbee",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO"
+      ],
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "output": "single",
-      "favicon": "./assets/milkbee-logo.png"
+      "favicon": "./public/assets/milkbee-logo.png"
     },
     "plugins": [
       "expo-router",

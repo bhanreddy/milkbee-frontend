@@ -99,7 +99,7 @@ function ProductDetail({ product, onLoad, onClose, onEdit, onSaved }) {
     <StoreButton label="Back to products" tone="light" disabled={busy} onPress={onClose} />
     <SectionHeading title={product.name} detail={product.categoryName || 'Uncategorised'} />
     <View style={styles.actions}>
-      <StoreButton label="Edit product" disabled={busy} onPress={onEdit} />
+      <StoreButton label="Edit product" disabled={busy} onPress={() => onEdit(product)} />
       <StoreButton label="Duplicate as draft" tone="light" disabled={busy}
         onPress={() => Alert.alert('Duplicate as a draft?', 'The new draft gets fresh SKUs and starts with zero stock.', [
           { text: 'Cancel', style: 'cancel' }, { text: 'Duplicate', onPress: () => run(async () => {
@@ -219,7 +219,7 @@ export default function Inventory() {
   if (data && section === 'products' && focus?.type === 'editor') return <InventoryProductEditor product={focus.item} categories={data.categories}
     products={data.products} onClose={close} onSaved={saved} />;
   if (data && section === 'products' && focus?.type === 'detail') return <ProductDetail key={focus.version} product={focus.item} onLoad={() => detail(focus.item.id)}
-    onClose={close} onSaved={saved} onEdit={item => setFocus({ type: 'editor', item: item || focus.item })} />;
+    onClose={close} onSaved={saved} onEdit={item => setFocus({ type: 'editor', item })} />;
   if (data && section === 'categories' && focus?.type === 'category') return <CategoryEditor item={focus.item} categories={data.categories} onClose={close} onSaved={saved} />;
   if (data && section === 'banners' && focus?.type === 'banner') return <BannerEditor item={focus.item} categories={data.categories}
     products={data.products} onClose={close} onSaved={saved} />;
@@ -236,7 +236,7 @@ export default function Inventory() {
     {loadError ? <AdminNotice message={loadError} onRetry={refresh} /> : !data ? <AdminLoading label="Loading inventory" /> : <>
       {section === 'products' && <>
         <View style={styles.split}>
-          <SectionHeading title="Product catalog" detail={`${catalog.total} matching products`} />
+          <SectionHeading title="Product catalog" detail={`${catalog.total} matching ${catalog.total === 1 ? 'product' : 'products'}`} />
           <StoreButton label="New product" icon="add" disabled={busy} onPress={() => setFocus({ type: 'editor' })} />
         </View>
         <View style={styles.panel}>
@@ -265,7 +265,7 @@ export default function Inventory() {
         {catalog.products.length ? catalog.products.map(item => <View key={item.id} style={styles.record}>
           <RecordButton title={item.name} disabled={busy} onPress={() => run(() => detail(item.id))}
             leading={<Photo uri={item.image} style={localStyles.thumb} />}
-            detail={`${item.categoryName || 'Uncategorised'} · ${item.stock} in stock`}
+            detail={`${item.categoryName || 'Uncategorised'} · ${item.legacyMilk && !item.variantCount ? 'Sold by the litre' : item.stock + ' in stock'}`}
             trailing={<AdminBadge label={statusLabel(item.status)} tone={stockTones[item.status] || 'quiet'} />} />
           <Toggle label={`Select ${item.name}`} disabled={busy} value={selected.includes(item.id)}
             onChange={value => setSelected(current => value ? [...current, item.id] : current.filter(id => id !== item.id))} />
@@ -288,8 +288,7 @@ export default function Inventory() {
         onEdit={item => setFocus({ type: 'banner', item })}
         onChange={(path, body) => run(async () => {
           await api.writeMarketplaceAdmin(path, body, 'PUT');
-          refresh();
-          return 'Banner updated.';
+          saved('Banner updated.');
         })} />}
     </>}
   </View>;

@@ -14,16 +14,16 @@ export const deliveryLabel = date => new Date(`${date}T12:00:00+05:30`).toLocale
 });
 
 const photos = {
-  '/assets/milk-a2-cow.jpg': require('../../assets/milk-a2-cow.jpg'),
-  '/assets/milk-buffalo.jpg': require('../../assets/milk-buffalo.jpg'),
-  '/assets/milk-classic-cow.jpg': require('../../assets/milk-classic-cow.jpg'),
-  '/assets/market-paneer.jpg': require('../../assets/market-paneer.jpg'),
-  '/assets/market-curd.jpg': require('../../assets/market-curd.jpg'),
-  '/assets/market-ghee.jpg': require('../../assets/market-ghee.jpg'),
-  '/assets/market-honey.jpg': require('../../assets/market-honey.jpg'),
-  '/assets/market-harvest.jpg': require('../../assets/market-harvest.jpg'),
-  '/assets/milkbee-hero.jpg': require('../../assets/milkbee-hero.jpg'),
-  '/assets/morning-milk.jpg': require('../../assets/morning-milk.jpg'),
+  '/assets/milk-a2-cow.jpg': require('../../public/assets/milk-a2-cow.jpg'),
+  '/assets/milk-buffalo.jpg': require('../../public/assets/milk-buffalo.jpg'),
+  '/assets/milk-classic-cow.jpg': require('../../public/assets/milk-classic-cow.jpg'),
+  '/assets/market-paneer.jpg': require('../../public/assets/market-paneer.jpg'),
+  '/assets/market-curd.jpg': require('../../public/assets/market-curd.jpg'),
+  '/assets/market-ghee.jpg': require('../../public/assets/market-ghee.jpg'),
+  '/assets/market-honey.jpg': require('../../public/assets/market-honey.jpg'),
+  '/assets/market-harvest.jpg': require('../../public/assets/market-harvest.jpg'),
+  '/assets/milkbee-hero.jpg': require('../../public/assets/milkbee-hero.jpg'),
+  '/assets/morning-milk.jpg': require('../../public/assets/morning-milk.jpg'),
 };
 
 export function photoSource(uri) {
@@ -79,7 +79,7 @@ export function ScreenHeader({ title, subtitle, icon, onBack, action, children }
     <View style={styles.header}>
       {onBack ? <IconButton onDark icon="arrow-back" label="Back" onPress={onBack} />
         : <View style={styles.headerIcon}>{icon ? <Ionicons name={icon} color={Colors.amberLight} size={23} />
-          : <Image source={require('../../assets/milkbee-logo.png')} style={styles.brandImage} accessible={false} />}</View>}
+          : <Image source={require('../../public/assets/milkbee-logo.png')} style={styles.brandImage} accessible={false} />}</View>}
       <View style={styles.headerCopy}>
         <Text accessibilityRole="header" numberOfLines={fontScale <= 1.15 ? 1 : undefined}
           style={[styles.headerTitle, compact && styles.headerTitleCompact]}>{title}</Text>
@@ -93,7 +93,8 @@ export function ScreenHeader({ title, subtitle, icon, onBack, action, children }
 
 const styles = StyleSheet.create({
   photoFrame: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.surfaceSubtle },
-  photo: { width: '100%', height: '100%' },
+  // Bundled images have an intrinsic size on Android. Let the frame size the row.
+  photo: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   brandImage: { width: 34, height: 34, borderRadius: 8 },
   iconButton: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: Colors.surfaceBorder, backgroundColor: Colors.surface },
   counter: { position: 'absolute', top: -3, right: -3, minWidth: 19, height: 19, paddingHorizontal: 3, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.amberLight, borderColor: Colors.white, borderWidth: 1 },

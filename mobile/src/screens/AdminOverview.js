@@ -259,7 +259,7 @@ export default function AdminOverview() {
           <AdminButton label="Live fleet" tone="light" href="/admin?section=fleet" icon="radio-outline" />
         </View>
       </View>
-      {!compact && <Image source={require('../../assets/milkbee-hero.jpg')} style={styles.heroPhoto} resizeMode="cover" accessible={false} />}
+      {!compact && <Image source={require('../../public/assets/milkbee-hero.jpg')} style={styles.heroPhoto} resizeMode="cover" accessible={false} />}
     </View>
 
     <AdminHeading title="At a glance" detail={result?.updatedAt ? `Updated at ${refreshTime.format(result.updatedAt)} IST` : undefined} />

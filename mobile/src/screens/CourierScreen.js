@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { callCustomer, dialNumber, destination, openMaps } from '../utils/deliveryLinks';
 import { Alert } from '../utils/alerts';
 import { deliveryLabel, money } from '../components/Storefront';
 import { backToAccount } from '../components/StaffScreen';
@@ -14,14 +15,14 @@ import { useAdminLayout } from '../components/AdminUI';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { addDeliveryDays, deliveryDate } from '../utils/dates';
-import { startSharing, stopSharing, subscribeToSharing } from '../utils/courierLocation';
+import { canQueue, sendCourierUpdate, syncCourierQueue } from '../utils/courierQueue';
+import { checkSharing, retryStop, startSharing, stopSharing, subscribeToSharing } from '../utils/courierLocation';
 import { homeFonts, HomeFontsReady, useHomeType } from '../theme/homeDesign';
 import { DriverButton, DriverSheet, DriverStopRow, driverStatus, isPending } from '../components/DriverUI';
 import { driverColors as C, driverStyles as s } from '../theme/driverDesign';
 
 const sameStop = (a, b) => a.id === b.id && a.type === b.type;
 const stopKey = stop => stop.type + ':' + stop.id;
-const canQueue = error => !error.status || error.status >= 500 || error.status === 429;
 const issueReasons = ['Gate locked or access denied', 'Customer unavailable', 'Road or address inaccessible',
   'Incorrect address', 'Customer requested postponement'];
 const serviceTime = value => new Date(value).toLocaleTimeString('en-IN', {
@@ -58,7 +59,7 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
   };
   const [serviceDay, setServiceDay] = useState(() => deliveryDate());
   const targetDate = day ? addDeliveryDays(serviceDay, day) : serviceDay;
-  const routeKey = [ROUTE_KEY, owner, requestedDriver, targetDate].join(':');
+  const routeKey = [ROUTE_KEY, owner, canChooseDriver ? requestedDriver : profile?.driverId, targetDate].join(':');
   const canShare = authStatus?.mode === 'demo' || profile?.role === 'courier';
   const [drivers, setDrivers] = useState([]);
   const [driverError, setDriverError] = useState('');
@@ -97,6 +98,7 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
   const installRoute = useCallback((route, queued = []) => {
     setRouteInfo(route);
     const visibleStops = route.stops.map(stop => queued.filter(entry => entry.id === stop.id && entry.type === stop.type
+      && (!entry.driverId || entry.driverId === route.driverId)
       && (!entry.date || entry.date === route.targetDate)).reduce((current, entry) => ({
         ...current,
         status: entry.status || current.status,
@@ -120,14 +122,10 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
     let queue = [];
     try {
       queue = JSON.parse(await AsyncStorage.getItem(queueKey) || '[]');
-      const batch = queue.filter(entry => !entry.rejected).slice(0, 100);
-      if (batch.length && !signal?.aborted) {
-        const report = await api.syncOfflineQueue(batch);
-        const results = new Map(batch.map((entry, index) => [entry, report.errors.find(error => error.index === index)]));
-        const remaining = queue.flatMap(entry => !results.has(entry) ? [entry] : results.get(entry)
-          ? [{ ...entry, rejected: results.get(entry).error }] : []);
-        await AsyncStorage.setItem(queueKey, JSON.stringify(remaining));
-        queue = remaining;
+      if (!signal?.aborted) {
+        void retryStop().catch(() => {});
+        queue = await syncCourierQueue(queue, api.syncOfflineQueue,
+          remaining => AsyncStorage.setItem(queueKey, JSON.stringify(remaining)));
       }
       if (version !== routeVersion.current || signal?.aborted) return;
       setOfflineQueue(queue);
@@ -175,7 +173,10 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
     };
     void syncRoute();
     const listener = AppState.addEventListener('change', state => {
-      if (state === 'active') void syncRoute();
+      if (state === 'active') {
+        void checkSharing().catch(() => {});
+        void syncRoute();
+      }
       else clearTimeout(timer);
     });
     return () => {
@@ -211,7 +212,13 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
       if (tracking.session) await stopSharing();
       else await startSharing(routeInfo, owner);
     } catch (error) {
-      Alert.alert('Location sharing', error.message);
+      if (error.settings && Platform.OS !== 'web') {
+        Alert.alert('Location sharing', error.message, [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open settings', onPress: () => Linking.openSettings().catch(() =>
+            Alert.alert('Location sharing', 'Open device settings and allow precise location for MilkBee.')) }
+        ]);
+      } else Alert.alert('Location sharing', error.message);
     } finally {
       setSharingBusy(false);
     }
@@ -240,24 +247,11 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
     setOfflineQueue(queue);
   };
 
-  const handleNavigate = stop => {
-    if (!stop?.googleMapsUrl) return;
-    Linking.openURL(stop.googleMapsUrl).catch(() => Alert.alert('Directions', 'Could not open maps.'));
-  };
-
-  // Call Customer
-  const handleCall = (phone) => {
-    if (!phone) return;
-    Linking.openURL(`tel:${phone}`).catch(() => {
-      Alert.alert('Phone Call', `Dial number: ${phone}`);
-    });
-  };
-
   async function saveCourierAction(stop, patch) {
     if (!owner || saving.current || routeInfo?.targetDate !== deliveryDate()) return null;
     saving.current = true;
     setActionLoading(true);
-    const payload = { type: stop.type, id: stop.id, date: routeInfo.targetDate,
+    const payload = { type: stop.type, id: stop.id, date: routeInfo.targetDate, driverId: routeInfo.driverId,
       timestamp: new Date().toISOString(), ...patch };
     try {
       await syncing.current;
@@ -266,7 +260,7 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
         await queueOfflineAction(payload);
       } else {
         try {
-          await api.updateDeliveryStatus(payload);
+          await sendCourierUpdate(payload, api.updateDeliveryStatus);
         } catch (error) {
           if (!canQueue(error)) {
             setActionError(error.message);
@@ -330,10 +324,10 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
   const cashDue = cashStops.filter(stop => !stop.codCollected && isPending(stop)).reduce((sum, stop) => sum + Number(stop.amountToCollect || 0), 0);
   const waiting = offlineQueue.filter(entry => !entry.rejected).length;
   const rejected = offlineQueue.filter(entry => entry.rejected);
-  const needsCash = currentStop?.isCOD && !currentStop.codCollected && currentStop.amountToCollect > 0;
+  const needsCash = currentStop?.isCOD && isPending(currentStop) && !currentStop.codCollected && currentStop.amountToCollect > 0;
   const status = currentStop ? driverStatus(currentStop) : null;
   const canTrack = canShare && (tracking.session || (ready && routeInfo.driverId && day === 0 && pending > 0));
-  const canNavigate = currentStop?.googleMapsUrl && (currentStop.coordinates || currentStop.address?.trim());
+  const canNavigate = destination(currentStop);
   const dateLabel = deliveryLabel(targetDate);
   const loadPending = loading || (!ready && !routeError);
 
@@ -374,8 +368,9 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
   };
 
   const assignment = ready ? [routeInfo.vanId, routeInfo.driverName].filter(Boolean).join('  ·  ') : '';
-  const connection = routeError ? 'Dispatch unavailable' : waiting ? 'Updates queued' : ready ? 'Route synced' : 'Connecting';
-  const trackingText = tracking.session
+  const connection = routeError ? 'Dispatch unavailable' : rejected.length ? 'Review required'
+    : waiting ? 'Updates queued' : ready ? 'Route synced' : 'Connecting';
+  const trackingText = sharingBusy ? (tracking.session ? 'Stopping…' : 'Requesting location access…') : tracking.session
     ? tracking.message || (tracking.lastFixAt ? 'GPS updated ' + serviceTime(tracking.lastFixAt) : 'Waiting for GPS')
     : tracking.message || 'Off';
 
@@ -404,7 +399,7 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
             <View style={s.heroTag}><Ionicons name="calendar-outline" size={15} color={C.gold} />
               <Text style={[s.heroTagText, type.strong]}>{dateLabel}</Text></View>
             <Text accessibilityLiveRegion="polite" style={[s.heroMuted, type.body]}>
-              <Text style={{ color: routeError || waiting ? C.gold : C.lime }}>●</Text> {connection}
+              <Text style={{ color: routeError || waiting || rejected.length ? C.gold : C.lime }}>●</Text> {connection}
             </Text>
           </View>
           <Text accessibilityRole="header" style={[s.heroTitle, type.display, wide && s.heroTitleWide]}>
@@ -450,7 +445,12 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
             {routeError || (waiting ? `${waiting} ${waiting === 1 ? 'update' : 'updates'} saved on this device` : 'Updates need dispatch review')}
           </Text>
           {waiting && routeError ? <Text style={[s.small, type.body]}>{waiting} waiting to sync</Text> : null}
-          {rejected.length ? <Text style={[s.small, type.body]}>{rejected.length} need review. {rejected[0].rejected}</Text> : null}
+          {rejected.map((entry, index) => (
+            <Text key={index} style={[s.small, type.body]}>
+              {entry.id} · {entry.status === 'delivered' ? 'Delivery completion'
+                : entry.status === 'skipped' ? 'Skipped stop' : 'Cash collection'} · {entry.rejected}
+            </Text>
+          ))}
           {syncError ? <Text style={[s.small, type.body]}>{syncError}</Text> : null}
           {rejected.length ? <DriverButton bare label="Dismiss reviewed updates" onPress={() => Alert.alert(
             'Dismiss reviewed updates?', 'This clears the reviewed updates from this device.', [
@@ -477,7 +477,7 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
             <Ionicons name="checkmark-circle" size={23} color={C.forest} />
             <View style={s.grow}>
               <Text style={[s.body, type.strong]}>Route complete</Text>
-              <Text style={[s.small, type.body]}>{delivered} delivered · {issues} issues · {paused} paused</Text>
+              <Text style={[s.small, type.body]}>{delivered} delivered · {issues} {issues === 1 ? 'issue' : 'issues'} · {paused} paused</Text>
             </View>
           </View> : null}
           {currentStop ? <View style={s.card}>
@@ -519,15 +519,15 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
               </View> : null}
               <View style={s.detailActions}>
                 <DriverButton label="Directions" icon="navigate-outline" style={s.grow}
-                  disabled={!canNavigate} onPress={() => handleNavigate(currentStop)} />
+                  disabled={!canNavigate} onPress={() => openMaps(currentStop)} />
                 <DriverButton label="Call customer" icon="call-outline" style={s.grow}
-                  disabled={!currentStop.phone} onPress={() => handleCall(currentStop.phone)} />
+                  disabled={!dialNumber(currentStop.phone)} onPress={() => callCustomer(currentStop.phone)} />
               </View>
               <View style={[s.payment, needsCash && s.paymentDue]}>
                 <Ionicons name={needsCash ? 'cash-outline' : 'shield-checkmark-outline'} size={22} color={needsCash ? C.warning : C.forest} />
                 <View style={s.grow}>
                   <Text style={[s.body, type.strong]}>{currentStop.isCOD
-                    ? currentStop.codCollected ? 'Cash collected' : 'Cash on delivery'
+                    ? currentStop.codCollected ? 'Cash collected' : isPending(currentStop) ? 'Cash on delivery' : 'Uncollected'
                     : 'Subscription delivery'}</Text>
                   <Text style={[s.small, type.body]}>{currentStop.isCOD
                     ? `${money(currentStop.amountToCollect)}${needsCash ? ' due' : ''}` : 'No cash required'}</Text>
@@ -594,6 +594,9 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
               <View style={s.utilityIcon}><Ionicons name="radio-outline" size={21} color={C.forest} /></View>
               <View style={s.grow}>
                 <Text accessibilityRole="header" style={[s.panelTitle, type.display]}>Live location</Text>
+                {tracking.session && Platform.OS !== 'web' ? <Text style={[s.small, type.body]}>
+                  {tracking.session.background ? 'Background tracking enabled' : 'Foreground only. Keep MilkBee open and the screen unlocked.'}
+                </Text> : null}
                 <Text style={[s.small, type.body]}>{tracking.session ? 'Sharing · ' + trackingText : trackingText}</Text>
               </View>
             </View>
@@ -661,9 +664,10 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
     </DriverSheet>
 
     <DriverSheet visible={showTrackingHelp} title="Share live location" onClose={() => setShowTrackingHelp(false)}>
-      <Text style={[s.body, type.body]}>Dispatch and customers awaiting delivery can see your van’s location during this route.</Text>
+      <Text style={[s.body, type.body]}>MilkBee collects your precise location to show your van on the live route map to dispatch and customers awaiting your delivery.</Text>
       <Text style={[s.small, type.body]}>{Platform.OS === 'web' ? 'Keep this tab open while sharing.' :
-        'Allow background access to continue sharing while your screen is locked or another app is open.'}</Text>
+        'With background access, MilkBee collects location even when the app is closed or not in use, including while your screen is locked.'}</Text>
+      <Text style={[s.small, type.body]}>Tap Stop sharing on your route to end sharing. You can make deliveries without sharing location.</Text>
       <DriverButton label="Start sharing" icon="radio-outline" tone="primary" disabled={!canTrack || sharingBusy} onPress={() => {
         setShowTrackingHelp(false);
         void toggleSharing();

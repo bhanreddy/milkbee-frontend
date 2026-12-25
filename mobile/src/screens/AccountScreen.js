@@ -18,6 +18,7 @@ import { api } from '../api/client';
 import { useProfileField } from '../utils/useProfileField';
 import { useAuth } from '../context/AuthContext';
 import GoldCoinsModal from '../components/GoldCoinsModal';
+import PrivacyLinks from '../components/PrivacyLinks';
 import DeliveryWindows, { useDeliveryWindows } from '../components/DeliveryWindows';
 import { referralOffer, shareReferral } from '../utils/referrals';
 
@@ -169,10 +170,10 @@ export default function AccountScreen() {
             <Text style={styles.codeVal}>{referralCode}</Text>
           </View>
 
-          <TouchableOpacity style={styles.simBtn} onPress={async () => setReferralFeedback(await shareReferral(referralCode))}>
+          <TouchableOpacity style={styles.simBtn} onPress={() => shareReferral(referralCode, setReferralFeedback)}>
             <Text style={styles.simBtnText}>Share referral link</Text>
           </TouchableOpacity>
-          {referralFeedback ? <Text accessibilityLiveRegion="polite" style={styles.feedback}>{referralFeedback}</Text> : null}
+          {referralFeedback ? <Text selectable accessibilityLiveRegion="polite" style={styles.feedback}>{referralFeedback}</Text> : null}
           {demo && <TouchableOpacity style={styles.simBtn} onPress={handleSimulateReferral}>
             <Text style={styles.simBtnText}>Try a demo referral reward</Text>
           </TouchableOpacity>}
@@ -293,6 +294,7 @@ export default function AccountScreen() {
         </TouchableOpacity> : null}
         </>}
 
+        <PrivacyLinks includeDeletion />
         <View style={{ height: 40 }} />
       </ScrollView>
 
@@ -452,10 +454,12 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   codeVal: {
-    fontSize: 22,
+    alignSelf: 'stretch',
+    textAlign: 'center',
+    fontSize: 16,
     fontWeight: '800',
     color: Colors.primary,
-    letterSpacing: 2,
+    letterSpacing: 0.5,
     marginTop: 2,
   },
   simBtn: {

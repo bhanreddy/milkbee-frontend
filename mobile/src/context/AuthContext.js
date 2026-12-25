@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { AppState } from 'react-native';
 import { api, setSession, getAuthToken, subscribeToSessionExpiry } from '../api/client';
 import { stopSharing } from '../utils/courierLocation';
 
@@ -29,23 +30,51 @@ export function AuthProvider({ children }) {
         setToken(null);
       } else {
         console.warn('Could not refresh your account:', error.message);
+        return false;
       }
     }
+    return true;
   }
 
   useEffect(() => {
+    let disposed = false;
+    let retry;
+    // A cold start in airplane mode must not grant staff access from cached route data.
+    // Restore access on reconnection so the signed-in courier can sync the saved queue.
     async function initialize() {
+      retry = undefined;
+      const storedToken = await getAuthToken();
+      if (disposed) return;
+      let offline = false;
       try {
-        const [status, storedToken] = await Promise.all([api.getAuthStatus(), getAuthToken()]);
+        const status = await api.getAuthStatus();
+        if (disposed) return;
         setAuthStatus(status);
-        if (storedToken || status.mode === 'demo') await refreshUser();
+        if ((storedToken && storedToken === await getAuthToken()) || status.mode === 'demo') {
+          offline = !await refreshUser();
+        }
       } catch (error) {
+        offline = true;
         console.warn('Could not reach MilkBee:', error.message);
       } finally {
-        setLoading(false);
+        if (!disposed) {
+          setLoading(false);
+          if (offline && storedToken) retry = setTimeout(initialize, 15000);
+        }
       }
     }
     initialize();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active' && retry) {
+        clearTimeout(retry);
+        void initialize();
+      }
+    });
+    return () => {
+      disposed = true;
+      clearTimeout(retry);
+      subscription.remove();
+    };
   }, []);
 
   async function accept(data) {

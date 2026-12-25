@@ -11,28 +11,29 @@ export function referralOffer(referral) {
   return `Earn ${referral.amount} Gold ${coins} ${window}.`;
 }
 
-export async function shareReferral(code) {
+export async function shareReferral(code, showFeedback) {
   const host = process.env.EXPO_PUBLIC_WEB_URL || (Platform.OS === 'web' ? window.location.origin : API_HOST);
   const link = host.replace(/\/+$/, '') + '/auth?register=true&ref=' + encodeURIComponent(code);
   const message = `Try MilkBee with my referral code ${code}`;
   if (Platform.OS === 'web') {
+    // A browser permission prompt may never settle in an embedded web view.
+    showFeedback(link);
     if (navigator.share) {
       try {
         await navigator.share({ text: message, url: link });
-        return '';
+        return;
       } catch (error) {
-        if (error.name === 'AbortError') return '';
+        if (error.name === 'AbortError') return;
       }
     }
     try {
       if (navigator.clipboard) {
         await navigator.clipboard.writeText(link);
-        return 'Referral link copied.';
+        showFeedback('Referral link copied.');
       }
     } catch {
       // Make the link available when the browser restricts clipboard writes.
     }
-    Alert.alert('Referral link', link);
   } else {
     try {
       await Share.share({ message: `${message} · ${link}` });
@@ -40,5 +41,4 @@ export async function shareReferral(code) {
       if (error.name !== 'AbortError') Alert.alert('Referral link', link);
     }
   }
-  return '';
 }
