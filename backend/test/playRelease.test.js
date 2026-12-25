@@ -26,6 +26,7 @@ test('privacy and account deletion are public on API-only hosts and require actu
   const origin = 'http://127.0.0.1:' + server.address().port;
   const authStatus = () => fetch(origin + '/api/auth/status').then(response => response.json());
   process.env.SUPPORT_EMAIL = process.env.PRIVACY_EMAIL = '';
+  process.env.SUPPORT_PHONE = '+91 1111 invalid';
   assert.equal((await authStatus()).privacyAvailable, false);
   assert.equal((await authStatus()).privacyComplete, false);
   for (const slug of ['privacy', 'delete-account', 'delete-data', 'support', 'terms']) {
@@ -35,6 +36,7 @@ test('privacy and account deletion are public on API-only hosts and require actu
     const body = await response.text();
     const page = await (await fetch(origin + '/api/help/' + slug)).json();
     assert.equal(page.slug, slug);
+    assert.equal(page.phone, null);
     assert.equal(page.acceptsRequests, false);
     assert(body.includes(page.title));
     assert.match(body, /content="pending"/);
@@ -46,7 +48,7 @@ test('privacy and account deletion are public on API-only hosts and require actu
   assert.equal(unavailable.status, 503);
   Object.assign(process.env, {
     SUPPORT_EMAIL: 'help@milkbee.test.in', PRIVACY_EMAIL: 'privacy@milkbee.test.in',
-    BUSINESS_NAME: 'Dairy & <Co>', DELETION_TIMEFRAME: 'Within 30 days',
+    SUPPORT_PHONE: '+1 202 555 0110', BUSINESS_NAME: 'Dairy & <Co>', DELETION_TIMEFRAME: 'Within 30 days',
     DATA_RETENTION_POLICY: 'Retain receipts only.'
   });
   assert.equal((await authStatus()).privacyAvailable, true);
@@ -59,6 +61,7 @@ test('privacy and account deletion are public on API-only hosts and require actu
     assert.equal(response.status, 200);
     const html = await response.text();
     assert.match(html, /Dairy &amp; &lt;Co&gt;/);
+    assert(html.includes('href="tel:+12025550110"'));
     assert.match(html, /Within 30 days/);
     assert.match(html, /Retain receipts only/);
     assert.match(html, /mailto:privacy@milkbee.test.in/);

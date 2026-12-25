@@ -15,7 +15,7 @@ Use **Internal testing** for the first upload. The Android package is `com.nexsy
 
 These are public HTML pages. They work signed out and have no dependency on an installed app. In the app, open **Account → Delete account** or **Account → Delete specific data**. Privacy, terms and support are also on the sign-in screen. Keep the public URLs reachable if moving the storefront.
 
-**Before publishing the listing**, Vijay needs to supply a monitored public contact email and approve how deletion, retention and backups are handled. The support form sends a request to the administrator inbox. Google also asks for an email in store settings. See [store contact details](https://support.google.com/googleplay/android-developer/answer/9859152), [privacy requirements](https://support.google.com/googleplay/android-developer/answer/10144311) and [account deletion](https://support.google.com/googleplay/android-developer/answer/13327111).
+**Before publishing the listing**, Vijay needs to verify delivery to the published mailbox and approve how deletion, retention and backups are handled. The support form sends a request to the administrator inbox. Google also asks for an email in store settings. See [store contact details](https://support.google.com/googleplay/android-developer/answer/9859152), [privacy requirements](https://support.google.com/googleplay/android-developer/answer/10144311) and [account deletion](https://support.google.com/googleplay/android-developer/answer/13327111).
 
 ## First upload
 
@@ -30,7 +30,7 @@ These are public HTML pages. They work signed out and have no dependency on an i
 | Item | What to prepare |
 | --- | --- |
 | Listing text and visuals | Use [English copy](listing.md), [512 × 512 icon](graphics/icon.png), [1024 × 500 feature graphic](graphics/feature.jpg) and [five phone screenshots](phone/). Verify rights, prices, service areas and that the images reflect the release. [Google's image guidance](https://support.google.com/googleplay/android-developer/answer/9866151) |
-| Public contact | Enter a monitored email. Use the support page above for the website. Add a public phone number only if appropriate. |
+| Public contact | Copy the public email and optional international number from the [support page](https://milkbee-frontend.nexsyrus.workers.dev/support). Use the support page URL for the website. |
 | App access | Select restricted functionality. Provide working, reusable customer, assigned courier and administrator test credentials through Play Console only. Use isolated data, a valid service PIN and a pending test delivery. Follow [the reviewer steps](review.md). |
 | App content | Complete the content rating, intended ages and audience, ads, advertising ID and every other declaration shown for this build. Describe public product reviews and moderation. Verify all SDKs and services before answering. [App content](https://support.google.com/googleplay/android-developer/answer/9859455) |
 | Data safety | Review the inventory below, including all roles and third parties. Apps exclusively on the internal track are exempt from this form. Complete it before closed, open or production distribution. [Data safety guidance](https://support.google.com/googleplay/android-developer/answer/10787469) |

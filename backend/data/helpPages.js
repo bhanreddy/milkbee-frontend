@@ -19,12 +19,12 @@ const forms = {
 // The Android screens and the public, script-free pages use the same content.
 function helpPage(slug) {
   if (!Object.hasOwn(labels, slug)) return null;
-  const { operator, support, privacy, timeframe, retention, complete } = getPrivacySettings();
+  const { operator, support, privacy, phone, timeframe, retention, complete } = getPrivacySettings();
   const timing = ['Timing and verification',
     'An administrator checks ownership through your registered email before changing or deleting information. If you cannot use that email, contact support for help verifying ownership. A request does not immediately erase your account or cancel a scheduled delivery.',
     timeframe || 'Our target is to complete deletion within 30 days of verification. Use your request reference to ask support about progress.'];
   const keeping = ['What we keep and why',
-    retention || 'We keep your profile and preferences while you use your account. After verified deletion, order and payment records may be retained as needed for accounting, disputes or legal obligations. These records have no automatic expiry. Backup and provider log retention periods have not been confirmed.',
+    retention || 'We keep your profile and preferences while you use your account. After verified deletion, order and payment records may be retained as needed for accounting, disputes or legal obligations. These records have no automatic expiry. Backups and service logs can keep copies until the provider or operator rotates them. Exact periods are still under review. Contact us for updates.',
     'Live location sharing lasts up to eight hours per route session. When the server receives a stop request, it removes the current session. Starting a new session replaces the previous one for that van. Expired sessions can remain in storage until removed or replaced.',
     'Support requests contain your reply email and message. Administrators can remove the request when the work is complete. Your device may still hold local preferences and saved items. Clear app or browser storage to remove those copies.'];
   const deleted = ['What account deletion covers',
@@ -88,8 +88,9 @@ function helpPage(slug) {
       ], links: ['support', 'privacy', 'delete-account']
     }
   };
+  if (phone) pages[slug].sections.push(['Phone support', phone]);
   return {
-    slug, operator, label: labels[slug], ...pages[slug],
+    slug, operator, phone, label: labels[slug], ...pages[slug],
     links: pages[slug].links.map(id => ({ slug: id, label: labels[id] })),
     email: ['support', 'terms'].includes(slug) ? support : privacy,
     form: forms[slug] || null,

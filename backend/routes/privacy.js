@@ -74,8 +74,11 @@ function render(page, result) {
   const email = page.email && escape(page.email);
   const contact = !email ? '' : `<p>Contact by email<br><a href="mailto:${email}?subject=${encodeURIComponent(
     page.slug === 'delete-account' ? 'Delete my MilkBee account and associated data' : page.title)}">${email}</a></p>`;
+  const paragraph = text => text === page.phone
+    ? '<p><a href="tel:' + escape(page.phone.replaceAll(' ', '')) + '">' + escape(text) + '</a></p>'
+    : '<p>' + escape(text) + '</p>';
   const sections = page.sections.map(([heading, ...paragraphs]) =>
-    `<section><h2>${escape(heading)}</h2>${paragraphs.map(p => '<p>' + escape(p) + '</p>').join('')}</section>`);
+    `<section><h2>${escape(heading)}</h2>${paragraphs.map(paragraph).join('')}</section>`);
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="milkbee-policy" content="${page.complete ? 'configured' : 'pending'}">
