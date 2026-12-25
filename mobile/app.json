@@ -22,6 +22,8 @@
         "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.RECORD_AUDIO",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.READ_MEDIA_VIDEO",
         "android.permission.READ_MEDIA_AUDIO"
@@ -48,6 +50,12 @@
       ],
       "expo-font"
     ],
-    "scheme": "milkbee"
+    "scheme": "milkbee",
+    "extra": {
+      "eas": {
+        "projectId": "6ae39b8c-bb80-4651-93a8-7ce89e1e9bb8"
+      }
+    },
+    "owner": "nexsyrus1"
   }
 }

@@ -6,8 +6,20 @@
     "preview": {
       "distribution": "internal",
       "environment": "preview",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://milkbee-frontend.nexsyrus.workers.dev",
+        "EXPO_PUBLIC_WEB_URL": "https://milkbee-frontend.nexsyrus.workers.dev"
+      },
       "android": {
         "buildType": "apk"
+      }
+    },
+    "play-internal": {
+      "extends": "preview",
+      "distribution": "store",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
       }
     },
     "production": {
@@ -19,6 +31,12 @@
     }
   },
   "submit": {
+    "play-internal": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    },
     "production": {
       "android": {
         "track": "internal",

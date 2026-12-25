@@ -65,3 +65,19 @@ test('release check rejects bad endpoints, demo data, and SPA fallbacks', async 
     return new Response('MilkBee mailto:help@milkbee.test.in');
   });
 });
+
+test('only an internal build can use the API before the policy pages are configured', async () => {
+  const env = { EXPO_PUBLIC_API_URL: 'https://api.milkbee.test.in' };
+  const request = (privacyAvailable, mode = 'supabase') => async url => {
+    if (url.endsWith('/health')) return Response.json({ status: 'ok', mode, database: 'reachable' });
+    if (url.endsWith('/api/auth/status')) return Response.json({ privacyAvailable });
+    if (url.endsWith('/auth')) return new Response('<html>', { headers: { 'content-type': 'text/html' } });
+    return new Response('Unavailable', { status: 503 });
+  };
+  const internal = { internalTest: true };
+  await assert.rejects(checkRelease(env, request(false)), /privacy/);
+  await checkRelease(env, request(false), internal);
+  await assert.rejects(checkRelease(env, request(true), internal), /privacy/);
+  await assert.rejects(checkRelease(env, request(undefined), internal), /privacy/);
+  await assert.rejects(checkRelease(env, request(false, 'demo'), internal), /connected/);
+});

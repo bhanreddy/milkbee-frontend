@@ -34,7 +34,7 @@ function publicUrl(value, name, template = false) {
   return url.origin;
 }
 
-async function checkRelease(env, request = fetch) {
+async function checkRelease(env, request = fetch, { internalTest = false } = {}) {
   const api = publicUrl(env.EXPO_PUBLIC_API_URL, 'EXPO_PUBLIC_API_URL');
   const web = env.EXPO_PUBLIC_WEB_URL ? publicUrl(env.EXPO_PUBLIC_WEB_URL, 'EXPO_PUBLIC_WEB_URL') : api;
   if (env.EXPO_PUBLIC_TRACKING_TILES_URL) publicUrl(env.EXPO_PUBLIC_TRACKING_TILES_URL, 'EXPO_PUBLIC_TRACKING_TILES_URL', true);
@@ -47,9 +47,16 @@ async function checkRelease(env, request = fetch) {
   if (health.status !== 'ok' || health.mode !== 'supabase' || health.database !== 'reachable') {
     throw new Error('Android releases require the connected, migrated MilkBee API.');
   }
-  for (const path of ['/privacy', '/delete-account']) {
-    const html = await (await read(api + path)).text();
-    if (!html.includes('mailto:') || !html.includes('MilkBee')) throw new Error('Check ' + path + ' and public support configuration.');
+  // Only the Play internal build can target the explicitly unconfigured API.
+  // A standalone release check and all other profiles require both live pages.
+  const pending = internalTest && (await (await read(api + '/api/auth/status')).json()).privacyAvailable === false;
+  if (pending) {
+    console.warn('Internal testing only. Use test accounts. Privacy and deletion setup is pending.');
+  } else {
+    for (const path of ['/privacy', '/delete-account']) {
+      const html = await (await read(api + path)).text();
+      if (!html.includes('mailto:') || !html.includes('MilkBee')) throw new Error('Check ' + path + ' and public support configuration.');
+    }
   }
   const auth = await read(web + '/auth');
   if (!auth.headers.get('content-type')?.includes('text/html')) throw new Error('Check the storefront /auth URL.');
@@ -57,8 +64,10 @@ async function checkRelease(env, request = fetch) {
 
 if (require.main === module) Promise.resolve().then(() => {
   checkFirebase();
-  return checkRelease(process.env);
+  return checkRelease(process.env, fetch, {
+    internalTest: process.env.EAS_BUILD_PROFILE === 'play-internal' && process.env.npm_lifecycle_event === 'eas-build-pre-install'
+  });
 }).then(() => {
-  console.log('MilkBee release endpoints verified.');
+  console.log('MilkBee endpoint checks passed for this build.');
 }).catch(error => { console.error(error.message); process.exitCode = 1; });
 module.exports = { checkRelease, checkAndroidConfig };
