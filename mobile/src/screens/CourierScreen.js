@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ActivityIndicator, AppState, FlatList, Image, Linking, Platform, ScrollView,
-  Text, TextInput, View, useWindowDimensions } from 'react-native';
+  Text, View, useWindowDimensions } from 'react-native';
+import FormInput from '../components/FormInput';
 import { router, useFocusEffect } from 'expo-router';
 import { useFonts } from 'expo-font';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -653,8 +654,8 @@ function DriverPanel({ selectedDriver, initialDay = 0, adminView = false }) {
           disabled={actionLoading} tone={skipReason === reason ? 'selected' : 'light'}
           icon={skipReason === reason ? 'radio-button-on-outline' : 'radio-button-off-outline'}
           onPress={() => { setSkipReason(reason); setCustomReason(''); }} style={s.sheetOption} />)}
-        <TextInput accessibilityLabel="Custom issue reason" placeholder="Or enter a different reason"
-          placeholderTextColor={C.muted} maxLength={300} value={customReason} editable={!actionLoading}
+        <FormInput accessibilityLabel="Custom issue reason" placeholder="Or enter a different reason"
+          maxLength={300} value={customReason} editable={!actionLoading}
           onChangeText={value => { setCustomReason(value); setSkipReason(''); }} style={[s.input, type.body]} />
         {actionError ? <Text accessibilityRole="alert" style={[s.error, type.body]}>{actionError}</Text> : null}
       </ScrollView>

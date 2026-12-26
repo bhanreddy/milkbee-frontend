@@ -6,9 +6,9 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  TextInput,
   ActivityIndicator,
 } from 'react-native';
+import FormInput from './FormInput';
 import { Alert } from '../utils/alerts';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -80,24 +80,22 @@ export default function VacationModal({ visible, onClose, onVacationSet }) {
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>PAUSE FROM (YYYY-MM-DD)</Text>
-              <TextInput
+              <FormInput
                 style={styles.input}
                 value={startDate}
                 onChangeText={setStartDate}
                 placeholder="YYYY-MM-DD"
-                placeholderTextColor={C.muted}
                 autoCapitalize="none"
               />
             </View>
 
             <View style={styles.inputGroup}>
               <Text style={styles.label}>LAST PAUSED DAY (YYYY-MM-DD)</Text>
-              <TextInput
+              <FormInput
                 style={styles.input}
                 value={endDate}
                 onChangeText={setEndDate}
                 placeholder="YYYY-MM-DD"
-                placeholderTextColor={C.muted}
                 autoCapitalize="none"
               />
             </View>
@@ -227,14 +225,10 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   input: {
-    backgroundColor: C.paper,
-    borderWidth: 1.2,
-    borderColor: C.line,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 14,
-    color: C.forest,
     fontVariant: ['tabular-nums'],
   },
   presetLabel: {

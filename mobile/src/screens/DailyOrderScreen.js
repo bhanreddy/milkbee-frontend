@@ -1,8 +1,9 @@
 import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet,
-  Switch, Text, TextInput, useWindowDimensions, View,
+  Switch, Text, useWindowDimensions, View,
 } from 'react-native';
+import FormInput from '../components/FormInput';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -33,8 +34,7 @@ function PanelTitle({ title, icon }) {
 function OrderField({ label, error, multiline, style, ...props }) {
   return <View style={[styles.field, style]}>
     <Text style={styles.fieldLabel}>{label}</Text>
-    <TextInput accessibilityLabel={label} {...props} multiline={multiline}
-      placeholderTextColor={Colors.textMuted}
+    <FormInput accessibilityLabel={label} {...props} multiline={multiline}
       style={[styles.input, multiline && styles.multiline, error && styles.inputError]} />
     {error ? <Text accessibilityLiveRegion="polite" style={styles.fieldError}>{error}</Text> : null}
   </View>;
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
   contactField: { flex: 1, minWidth: 0 },
   fieldLabel: { fontSize: 12, fontWeight: '800', color: Colors.textPrimary },
   input: { minWidth: 0, minHeight: 44, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 10,
-    borderWidth: 1, borderColor: Colors.surfaceBorderStrong, backgroundColor: Colors.surfaceSubtle, color: Colors.textPrimary, fontSize: 14 },
+    fontSize: 14 },
   multiline: { minHeight: 64, textAlignVertical: 'top' },
   inputError: { borderColor: Colors.terracotta },
   fieldError: { color: Colors.terracottaDark, fontSize: 12, lineHeight: 17 },

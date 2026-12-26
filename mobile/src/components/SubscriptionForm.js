@@ -1,5 +1,6 @@
 import React from 'react';
-import { ActivityIndicator, Animated, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Animated, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import FormInput from './FormInput';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { HomeColors as C, useHomeType } from '../theme/homeDesign';
 import { addDeliveryDays } from '../utils/dates';
@@ -108,7 +109,7 @@ function DeliveryField({ label, error, style, multiline, ...props }) {
   const type = useHomeType();
   return <View style={[styles.field, style]}>
     <Text style={[styles.fieldLabel, type.strong]}>{label}</Text>
-    <TextInput {...props} accessibilityLabel={label} multiline={multiline} placeholderTextColor={C.muted}
+    <FormInput {...props} accessibilityLabel={label} multiline={multiline}
       aria-invalid={error ? true : undefined} style={[styles.input, type.body, multiline && styles.multiline, error && styles.invalid]} />
     {error ? <Text accessibilityLiveRegion="polite" style={[styles.errorText, type.body]}>{error}</Text> : null}
   </View>;
@@ -270,8 +271,7 @@ const styles = StyleSheet.create({
   packageLabel: { marginTop: 3 },
   field: { gap: 5 },
   fieldLabel: { color: C.ink, fontSize: 14 },
-  input: { minHeight: 47, paddingHorizontal: 12, paddingVertical: 9, borderWidth: 1, borderColor: C.line,
-    borderRadius: 12, backgroundColor: C.card, color: C.ink, fontSize: 16 },
+  input: { minHeight: 47, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 12, fontSize: 16 },
   multiline: { minHeight: 68, textAlignVertical: 'top' },
   invalid: { borderColor: danger },
   errorText: { color: danger, fontSize: 13, lineHeight: 18 },

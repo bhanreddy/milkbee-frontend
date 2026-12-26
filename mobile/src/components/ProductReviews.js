@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import FormInput from './FormInput';
 import { Alert } from '../utils/alerts';
 import { api } from '../api/client';
 import { Colors } from '../theme/colors';
@@ -185,11 +186,11 @@ export default function ProductReviews({ productId, owner, onSignIn }) {
               <Text style={styles.starText}>★</Text>
             </Pressable>)}
           </View>
-          <TextInput style={[styles.input, type.body]} accessibilityLabel="Review title (optional)" placeholder="Title (optional)"
-            placeholderTextColor={HomeColors.muted} value={draft.title} maxLength={80} editable={!busy}
+          <FormInput style={[styles.input, type.body]} accessibilityLabel="Review title (optional)" placeholder="Title (optional)"
+            value={draft.title} maxLength={80} editable={!busy}
             onChangeText={title => setDraft(current => ({ ...current, title }))} />
-          <TextInput style={[styles.input, styles.multiline, type.body]} accessibilityLabel="Your review" placeholder="What did you like or dislike?"
-            placeholderTextColor={HomeColors.muted} value={draft.body} maxLength={1200} multiline textAlignVertical="top"
+          <FormInput style={[styles.input, styles.multiline, type.body]} accessibilityLabel="Your review" placeholder="What did you like or dislike?"
+            value={draft.body} maxLength={1200} multiline textAlignVertical="top"
             editable={!busy} onChangeText={body => setDraft(current => ({ ...current, body }))} />
           <Text style={[styles.muted, type.body]}>A review needs at least 10 characters.</Text>
           <Text style={[styles.muted, type.body]}>Your first name and review will be public. Share your experience with this product. No harassment, hate, threats, sexual content, spam, false claims or personal contact details. MilkBee may remove violations.</Text>
@@ -221,8 +222,7 @@ const styles = StyleSheet.create({
   muted: { color: HomeColors.muted, fontSize: 13 },
   editor: { borderRadius: 11, backgroundColor: HomeColors.paper, borderWidth: 1, borderColor: HomeColors.line, padding: 12, gap: 9 },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
-  input: { backgroundColor: HomeColors.card, borderWidth: 1, borderColor: HomeColors.line, borderRadius: 8,
-    padding: 10, color: HomeColors.ink, fontSize: 15 },
+  input: { borderRadius: 8, padding: 10, fontSize: 15 },
   multiline: { minHeight: 90 },
   button: { alignSelf: 'flex-start' },
   star: { width: 44, height: 44, borderRadius: 8, backgroundColor: HomeColors.card, alignItems: 'center', justifyContent: 'center' },

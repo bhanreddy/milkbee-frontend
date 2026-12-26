@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, BackHandler, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, BackHandler, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import FormInput, { fieldSurface } from '../components/FormInput';
 import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -417,8 +418,8 @@ function MarketContent({ productId, initialVariant, initialView, initialQuery, i
           <View style={[styles.toolbarContent, { paddingHorizontal: padding }]}>
             <View style={styles.searchRow}>
               <View style={styles.searchContainer}>
-                <TextInput style={[styles.searchInput, typography.body]} value={search} onChangeText={setSearch} maxLength={100}
-                  placeholder={searchPlaceholder} placeholderTextColor={HomeColors.muted} accessibilityLabel="Search products"
+                <FormInput embedded style={[styles.searchInput, typography.body]} value={search} onChangeText={setSearch} maxLength={100}
+                  placeholder={searchPlaceholder} accessibilityLabel="Search products"
                   autoCorrect={false} returnKeyType="search" onSubmitEditing={submitSearch} />
                 {search ? <ActionIcon icon="close-circle-outline" label="Clear search"
                   onPress={() => { setSearch(''); setQuery(''); resetPosition(); }} /> : null}
@@ -630,7 +631,7 @@ function MarketContent({ productId, initialVariant, initialView, initialQuery, i
                             selected={date === value} quiet={date !== value} onPress={() => changeDeliveryDate(value)} />;
                         })}
                       </View>
-                      <TextInput style={[styles.input, typography.body]} value={date} onChangeText={changeDeliveryDate} maxLength={10}
+                      <FormInput style={[styles.input, typography.body]} value={date} onChangeText={changeDeliveryDate} maxLength={10}
                         accessibilityLabel="Custom delivery date, year month day" placeholder="YYYY-MM-DD" />
                       {coins > 0 ? (
                         <Button title={redeem ? 'Remove Gold Coin discount' : 'Apply Gold Coins'} quiet onPress={() => setRedeem(!redeem)} />
@@ -718,8 +719,8 @@ const styles = StyleSheet.create({
   toolbarContent: { width: '100%', maxWidth: shopWidth, alignSelf: 'center', gap: 8, paddingTop: 8, paddingBottom: 9 },
   searchRow: { flexDirection: 'row', alignItems: 'stretch', gap: 7 },
   searchContainer: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center',
-    backgroundColor: HomeColors.card, borderColor: HomeColors.line, borderWidth: 1, borderRadius: 11 },
-  searchInput: { flex: 1, minWidth: 0, minHeight: 44, fontSize: 14, color: HomeColors.ink, paddingLeft: 11, paddingVertical: 8 },
+    ...fieldSurface, borderRadius: 11 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 44, fontSize: 14, paddingLeft: 11, paddingVertical: 8 },
   filterButton: { minHeight: 44, paddingHorizontal: 9, borderRadius: 11, borderWidth: 1, borderColor: HomeColors.line,
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, backgroundColor: HomeColors.card },
   filterLabel: { color: HomeColors.ink, fontSize: 13 },
@@ -758,8 +759,7 @@ const styles = StyleSheet.create({
   stack: { gap: 13 },
   grow: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.7 },
-  input: { backgroundColor: HomeColors.paper, borderWidth: 1, borderColor: HomeColors.line, borderRadius: 10,
-    paddingHorizontal: 11, paddingVertical: 8, minHeight: 44, fontSize: 14, color: HomeColors.ink },
+  input: { borderRadius: 10, paddingHorizontal: 11, paddingVertical: 8, minHeight: 44, fontSize: 14 },
   detailLayout: { gap: 13 },
   detailLayoutWide: { flexDirection: 'row', alignItems: 'flex-start', gap: 19 },
   gallery: { gap: 8, minWidth: 0 },

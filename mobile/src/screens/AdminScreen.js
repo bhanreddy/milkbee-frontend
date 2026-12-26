@@ -4,13 +4,13 @@ import {
   View,
   Text,
   Image,
-  TextInput,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
   RefreshControl,
   Modal
 } from 'react-native';
+import FormInput, { fieldSurface } from '../components/FormInput';
 import { callCustomer, dialNumber, destination, openMaps } from '../utils/deliveryLinks';
 import { Alert } from '../utils/alerts';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -230,7 +230,7 @@ function DeliveryPincodes({ zones, onChange }) {
     </View>
     {zone ? <>
       <View style={styles.pinRow}>
-        <TextInput accessibilityLabel={`New PIN code for ${zone.name}`} placeholder="6-digit PIN code"
+        <FormInput accessibilityLabel={`New PIN code for ${zone.name}`} placeholder="6-digit PIN code"
           keyboardType="number-pad" editable={!saving} value={pin} onChangeText={setPin}
           style={[styles.formInput, { flex: 1, minWidth: 128, minHeight: 44 }]} />
         <StoreButton icon="add" label="Add PIN" disabled={saving || !/^[1-9]\d{5}$/.test(pin.trim())}
@@ -935,8 +935,8 @@ export default function AdminScreen({ section }) {
           <View style={styles.manifestFilters}>
             <View style={styles.searchField}>
               <Ionicons name="search-outline" size={18} color={C.muted} />
-              <TextInput accessibilityLabel="Search delivery stops" placeholder="Search recipient, address, product, or van"
-                placeholderTextColor={C.muted} maxLength={100} value={manifestQuery} onChangeText={setManifestQuery}
+              <FormInput embedded accessibilityLabel="Search delivery stops" placeholder="Search recipient, address, product, or van"
+                maxLength={100} value={manifestQuery} onChangeText={setManifestQuery}
                 style={styles.searchInput} />
               {manifestQuery ? <StoreButton label="Clear delivery search" icon="close" iconOnly tone="ghost"
                 onPress={() => setManifestQuery('')} /> : null}
@@ -1404,26 +1404,24 @@ export default function AdminScreen({ section }) {
               {/* Title */}
               <View style={styles.formGroup}>
                 <Text style={styles.formLabel}>CARD TITLE *</Text>
-                <TextInput
+                <FormInput
                   style={styles.formInput}
                   accessibilityLabel="Card title"
                   maxLength={120}
                   value={newCardForm.title}
                   onChangeText={val => setNewCardForm(c => ({ ...c, title: val }))}
                   placeholder="e.g. Wild forest honey"
-                  placeholderTextColor={Colors.textMuted}
                 />
               </View>
 
               {/* Subtitle / Detail */}
               <View style={styles.formGroup}>
                 <Text style={styles.formLabel}>TAGLINE / SUBTITLE</Text>
-                <TextInput
+                <FormInput
                   style={styles.formInput}
                   value={newCardForm.detail}
                   onChangeText={val => setNewCardForm(c => ({ ...c, detail: val }))}
                   placeholder="e.g. Unfiltered golden apiary nectar"
-                  placeholderTextColor={Colors.textMuted}
                 />
               </View>
 
@@ -1431,22 +1429,20 @@ export default function AdminScreen({ section }) {
               <View style={styles.formRow}>
                 <View style={[styles.formGroup, { flex: 1 }]}>
                   <Text style={styles.formLabel}>BADGE TAG</Text>
-                  <TextInput
+                  <FormInput
                     style={styles.formInput}
                     value={newCardForm.tag}
                     onChangeText={val => setNewCardForm(c => ({ ...c, tag: val }))}
                     placeholder="e.g. 100% PURE & RAW"
-                    placeholderTextColor={Colors.textMuted}
                   />
                 </View>
                 <View style={[styles.formGroup, { flex: 1 }]}>
                   <Text style={styles.formLabel}>TAG ICON</Text>
-                  <TextInput
+                  <FormInput
                     style={styles.formInput}
                     value={newCardForm.tagIcon}
                     onChangeText={val => setNewCardForm(c => ({ ...c, tagIcon: val }))}
                     placeholder="sparkles, water, flame, leaf"
-                    placeholderTextColor={Colors.textMuted}
                   />
                 </View>
               </View>
@@ -1486,24 +1482,22 @@ export default function AdminScreen({ section }) {
               <View style={styles.formRow}>
                 <View style={[styles.formGroup, { flex: 1 }]}>
                   <Text style={styles.formLabel}>PRICE (₹)</Text>
-                  <TextInput
+                  <FormInput
                     style={styles.formInput}
                     accessibilityLabel="Price"
                     value={String(newCardForm.price ?? '')}
                     onChangeText={val => setNewCardForm(c => ({ ...c, price: val }))}
                     keyboardType="numeric"
                     placeholder="e.g. 320"
-                    placeholderTextColor={Colors.textMuted}
                   />
                 </View>
                 <View style={[styles.formGroup, { flex: 1 }]}>
                   <Text style={styles.formLabel}>UNIT / PACK SIZE</Text>
-                  <TextInput
+                  <FormInput
                     style={styles.formInput}
                     value={newCardForm.unit}
                     onChangeText={val => setNewCardForm(c => ({ ...c, unit: val }))}
                     placeholder="e.g. 300 g Glass Jar"
-                    placeholderTextColor={Colors.textMuted}
                   />
                 </View>
               </View>
@@ -1511,14 +1505,13 @@ export default function AdminScreen({ section }) {
               {/* Description */}
               <View style={styles.formGroup}>
                 <Text style={styles.formLabel}>PRODUCT DESCRIPTION</Text>
-                <TextInput
+                <FormInput
                   style={[styles.formInput, styles.formTextArea]}
                   value={newCardForm.description}
                   onChangeText={val => setNewCardForm(c => ({ ...c, description: val }))}
                   multiline
                   numberOfLines={4}
                   placeholder="Detailed artisanal product description..."
-                  placeholderTextColor={Colors.textMuted}
                 />
               </View>
 
@@ -1545,8 +1538,8 @@ const styles = StyleSheet.create({
   dateLabel: { color: C.muted, fontSize: 13, lineHeight: 18 },
   manifestFilters: { gap: 10, marginBottom: 12 },
   searchField: { minHeight: 44, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 8,
-    borderWidth: 1, borderColor: C.field, paddingHorizontal: 11, backgroundColor: C.inset },
-  searchInput: { flex: 1, minWidth: 0, minHeight: 44, color: C.ink, fontSize: 14 },
+    ...fieldSurface, paddingHorizontal: 11 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 44, fontSize: 14 },
   stopCopy: { flex: 1, minWidth: 0, gap: 3 },
   issueText: { color: C.red, fontSize: 13, lineHeight: 18 },
   kpiGrid: {
@@ -2646,14 +2639,10 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   formInput: {
-    borderWidth: 1,
-    borderColor: C.line,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 9,
     fontSize: 14,
-    color: Colors.primary,
-    backgroundColor: C.canvas,
   },
   formTextArea: {
     minHeight: 75,

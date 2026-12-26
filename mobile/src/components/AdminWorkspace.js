@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import FormInput, { fieldSurface } from './FormInput';
 import { StatusBar } from 'expo-status-bar';
 import { Link, router } from 'expo-router';
 import { useFonts } from 'expo-font';
@@ -106,8 +107,8 @@ function WorkspaceSearch({ onClose }) {
         </View>
         <View style={styles.searchField}>
           <Ionicons name="search-outline" size={19} color={C.muted} />
-          <TextInput ref={input} accessibilityLabel="Search admin pages" placeholder="Search admin pages"
-            placeholderTextColor={C.muted} style={[styles.searchInput, type.body]} value={query}
+          <FormInput embedded ref={input} accessibilityLabel="Search admin pages" placeholder="Search admin pages"
+            style={[styles.searchInput, type.body]} value={query}
             onChangeText={setQuery} autoCorrect={false} autoCapitalize="none" maxLength={100} />
         </View>
         <ScrollView style={styles.searchResults} keyboardShouldPersistTaps="handled">
@@ -229,8 +230,8 @@ const styles = StyleSheet.create({
   searchHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   searchTitle: { fontSize: 24, color: C.ink },
   searchField: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 11,
-    borderWidth: 1, borderColor: C.field, borderRadius: 10, backgroundColor: C.inset },
-  searchInput: { flex: 1, minWidth: 0, minHeight: 44, color: C.ink, fontSize: 15 },
+    ...fieldSurface, borderRadius: 10 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 44, fontSize: 15 },
   searchResults: { flexGrow: 0, flexShrink: 1 },
   searchResult: { minHeight: 53, flexDirection: 'row', alignItems: 'center', padding: 7, gap: 10,
     borderWidth: 1, borderColor: 'transparent', borderRadius: 8 },

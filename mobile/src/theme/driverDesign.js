@@ -84,7 +84,7 @@ export const driverStyles = StyleSheet.create({
   sheetScroll: { flexGrow: 0, flexShrink: 1 },
   filterRow: { ...row, flexWrap: 'wrap', gap: 4 },
   sheetOption: { marginBottom: 6, justifyContent: 'flex-start' },
-  input: { ...border, backgroundColor: C.canvas, color: C.ink, minHeight: 48, borderRadius: 10, paddingHorizontal: 10 },
+  input: { minHeight: 48, borderRadius: 10, paddingHorizontal: 10 },
   stopRow: { ...row, minHeight: 65, gap: 9, paddingHorizontal: 13, paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
   stopRowActive: { backgroundColor: C.sage },

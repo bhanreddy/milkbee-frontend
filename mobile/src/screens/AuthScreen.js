@@ -4,13 +4,13 @@ import {
   View,
   Text,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator
 } from 'react-native';
+import FormInput, { fieldSurface } from '../components/FormInput';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ScreenHeader } from '../components/Storefront';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -164,9 +164,9 @@ export default function AuthScreen() {
         <View style={styles.formCard}>
           {/* Error Banner */}
           {errorMessage ? (
-            <View style={styles.errorBanner}>
+            <View style={[styles.statusBanner, styles.errorBanner]}>
               <Ionicons name="alert-circle" size={18} color={Colors.terracotta} style={{ marginTop: 1 }} />
-              <Text style={styles.errorText}>{errorMessage}</Text>
+              <Text accessibilityRole="alert" style={[styles.statusText, styles.errorText]}>{errorMessage}</Text>
               <TouchableOpacity onPress={() => setErrorMessage('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                 <Ionicons name="close" size={16} color={Colors.terracotta} />
               </TouchableOpacity>
@@ -175,9 +175,9 @@ export default function AuthScreen() {
 
           {/* Success Banner */}
           {successMessage ? (
-            <View style={styles.successBanner}>
+            <View style={styles.statusBanner}>
               <Ionicons name="checkmark-circle" size={18} color={Colors.pastureDark} style={{ marginTop: 1 }} />
-              <Text style={styles.successText}>{successMessage}</Text>
+              <Text accessibilityLiveRegion="polite" style={styles.statusText}>{successMessage}</Text>
               <TouchableOpacity onPress={() => setSuccessMessage('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                 <Ionicons name="close" size={16} color={Colors.pastureDark} />
               </TouchableOpacity>
@@ -199,15 +199,15 @@ export default function AuthScreen() {
           {/* Email */}
           <View style={styles.inputGroup}>
             <Text style={styles.label}>EMAIL ADDRESS</Text>
-            <TextInput
+            <FormInput
               style={styles.input}
+              accessibilityLabel="Email address"
               value={email}
               onChangeText={(text) => {
                 setEmail(text);
                 if (errorMessage) setErrorMessage('');
               }}
               placeholder="e.g. aditi@example.com"
-              placeholderTextColor={Colors.textMuted}
               autoCapitalize="none"
               keyboardType="email-address"
             />
@@ -217,19 +217,22 @@ export default function AuthScreen() {
           <View style={styles.inputGroup}>
             <Text style={styles.label}>PASSWORD</Text>
             <View style={styles.passwordRow}>
-              <TextInput
-                style={styles.passwordInput}
+              <FormInput
+                embedded
+                style={[styles.input, styles.passwordInput]}
+                accessibilityLabel="Password"
                 value={password}
                 onChangeText={(text) => {
                   setPassword(text);
                   if (errorMessage) setErrorMessage('');
                 }}
                 placeholder="••••••••••••"
-                placeholderTextColor={Colors.textMuted}
                 secureTextEntry={!showPassword}
               />
               <TouchableOpacity
                 style={styles.eyeBtn}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
                 onPress={() => setShowPassword(prev => !prev)}
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 activeOpacity={0.7}
@@ -248,30 +251,30 @@ export default function AuthScreen() {
               {/* Full Name */}
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>FULL NAME</Text>
-                <TextInput
+                <FormInput
                   style={styles.input}
+                  accessibilityLabel="Full name"
                   value={fullName}
                   onChangeText={(text) => {
                     setFullName(text);
                     if (errorMessage) setErrorMessage('');
                   }}
                   placeholder="e.g. Aditi Sharma"
-                  placeholderTextColor={Colors.textMuted}
                 />
               </View>
 
               {/* Mobile Phone */}
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>10-DIGIT MOBILE NUMBER</Text>
-                <TextInput
+                <FormInput
                   style={styles.input}
+                  accessibilityLabel="10-digit mobile number"
                   value={phone}
                   onChangeText={(text) => {
                     setPhone(text);
                     if (errorMessage) setErrorMessage('');
                   }}
                   placeholder="9849012345"
-                  placeholderTextColor={Colors.textMuted}
                   keyboardType="phone-pad"
                 />
               </View>
@@ -279,12 +282,12 @@ export default function AuthScreen() {
               {/* Doorstep Address */}
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>DOORSTEP DELIVERY ADDRESS</Text>
-                <TextInput
-                  style={[styles.input, { minHeight: 60 }]}
+                <FormInput
+                  style={[styles.input, styles.addressInput]}
+                  accessibilityLabel="Doorstep delivery address"
                   value={address}
                   onChangeText={setAddress}
                   placeholder="Villa / Flat number, Community name"
-                  placeholderTextColor={Colors.textMuted}
                   multiline
                 />
               </View>
@@ -293,29 +296,30 @@ export default function AuthScreen() {
               <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
                 <View style={{ flex: 1.2 }}>
                   <Text style={styles.label}>CITY</Text>
-                  <TextInput
+                  <FormInput
                     style={styles.input}
+                    accessibilityLabel="City"
                     value={city}
                     onChangeText={setCity}
                     placeholder="Jadcherla"
-                    placeholderTextColor={Colors.textMuted}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.label}>PINCODE</Text>
-                  <TextInput
+                  <FormInput
                     style={styles.input}
+                    accessibilityLabel="PIN code"
                     value={pincode}
                     onChangeText={setPincode}
                     placeholder="509301"
-                    placeholderTextColor={Colors.textMuted}
                     keyboardType="number-pad"
                   />
                 </View>
               </View>
               <View style={styles.inputGroup}>
                 <Text style={styles.label}>REFERRAL CODE (OPTIONAL)</Text>
-                <TextInput style={styles.input} value={referralCode} onChangeText={setReferralCode}
+                <FormInput style={styles.input} accessibilityLabel="Referral code (optional)"
+                  value={referralCode} onChangeText={setReferralCode}
                   autoCapitalize="characters" maxLength={80} placeholder="Referral code" />
               </View>
 
@@ -427,10 +431,17 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   statusText: {
-    fontSize: 11,
+    fontSize: 14,
     color: Colors.pastureDark,
     fontWeight: '700',
     flex: 1,
+  },
+  errorBanner: {
+    backgroundColor: Colors.terracottaSoft,
+    borderColor: Colors.terracottaBorder,
+  },
+  errorText: {
+    color: Colors.terracottaDark,
   },
   formCard: {
     backgroundColor: Colors.surface,
@@ -471,22 +482,39 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   label: {
-    fontSize: 9,
-    letterSpacing: 0.9,
+    fontSize: 12,
+    letterSpacing: 0.6,
     fontWeight: '800',
-    color: Colors.textSecondary,
+    color: Colors.textPrimary,
     marginBottom: 6,
     textTransform: 'uppercase',
   },
   input: {
-    backgroundColor: Colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
     borderRadius: 8,
     paddingHorizontal: 14,
     paddingVertical: 10,
-    fontSize: 13,
-    color: Colors.primary,
+    minHeight: 44,
+    fontSize: 16,
+  },
+  addressInput: {
+    minHeight: 64,
+    textAlignVertical: 'top',
+  },
+  passwordRow: {
+    ...fieldSurface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 8,
+  },
+  passwordInput: {
+    flex: 1,
+    minWidth: 0,
+  },
+  eyeBtn: {
+    width: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   submitBtn: {
     backgroundColor: Colors.primary,

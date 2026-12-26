@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import FormInput from './FormInput';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { AdminColors as C } from '../theme/adminDesign';
 import { useHomeType } from '../theme/homeDesign';
@@ -8,7 +9,7 @@ import { AdminButton as StoreButton } from './AdminUI';
 export function Input({ label, value, onChangeText, multiline, readOnly, keyboardType, maxLength = 300, secureTextEntry, autoComplete, onSubmitEditing }) {
   return <View style={styles.field}>
     <Text style={styles.label}>{label}</Text>
-    <TextInput accessibilityLabel={label} value={value} onChangeText={onChangeText} editable={!readOnly}
+    <FormInput accessibilityLabel={label} value={value} onChangeText={onChangeText} editable={!readOnly}
       maxLength={maxLength} multiline={multiline} keyboardType={keyboardType} secureTextEntry={secureTextEntry} autoComplete={autoComplete}
       onSubmitEditing={onSubmitEditing} style={[styles.input, multiline && styles.multiline, readOnly && styles.readOnly]} />
   </View>;
@@ -88,8 +89,7 @@ export const styles = StyleSheet.create({
   formColumn: { flexBasis: '48%', flexGrow: 1 },
   field: { gap: 6 },
   label: { color: C.ink, fontSize: 13, fontWeight: '700', flexShrink: 1 },
-  input: { minHeight: 44, padding: 10, borderWidth: 1, borderColor: C.field,
-    borderRadius: 9, color: C.ink, backgroundColor: C.surface },
+  input: { minHeight: 44, padding: 10, borderRadius: 9 },
   readOnly: { backgroundColor: C.inset },
   multiline: { minHeight: 130, textAlignVertical: 'top' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },

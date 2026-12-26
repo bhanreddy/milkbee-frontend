@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import FormInput from '../components/FormInput';
 import { Link, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -42,10 +43,10 @@ function RequestForm({ page }) {
     <Text accessibilityRole="header" style={s.heading}>{action}</Text>
     <Text style={s.body}>Use a reachable email. Never include passwords, codes or card details.</Text>
     <Text style={s.label}>Reply email</Text>
-    <TextInput style={s.input} accessibilityLabel="Reply email" autoComplete="email" autoCapitalize="none" autoCorrect={false}
+    <FormInput style={s.input} accessibilityLabel="Reply email" autoComplete="email" autoCapitalize="none" autoCorrect={false}
       editable={!sending} keyboardType="email-address" maxLength={254} value={email} onChangeText={setEmail} />
     <Text style={s.label}>{field}</Text>
-    <TextInput style={[s.input, s.multiline]} accessibilityLabel={field} multiline maxLength={1000}
+    <FormInput style={[s.input, s.multiline]} accessibilityLabel={field} multiline maxLength={1000}
       editable={!sending} value={message} onChangeText={setMessage} />
     {confirm && <Pressable accessibilityRole="checkbox" accessibilityLabel={confirm} accessibilityState={{ checked }}
       disabled={sending} onPress={() => setChecked(!checked)} style={s.check}>
@@ -108,7 +109,7 @@ const s = StyleSheet.create({
   link: { paddingVertical: 15, fontSize: 16, lineHeight: 21, fontWeight: '600', color: Colors.primaryLight, textDecorationLine: 'underline' },
   card: { padding: 16, borderRadius: 18, marginTop: 15, backgroundColor: Colors.pastureSoft, gap: 12 },
   label: { fontWeight: '600', color: Colors.primary, fontSize: 16 },
-  input: { backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.pastureLight, borderRadius: 10, fontSize: 16, color: Colors.textPrimary, minHeight: 48, padding: 12 },
+  input: { borderRadius: 10, fontSize: 16, minHeight: 48, padding: 12 },
   multiline: { minHeight: 104, textAlignVertical: 'top' },
   check: { flexDirection: 'row', gap: 10, paddingVertical: 6, minHeight: 48 },
   error: { color: Colors.terracottaDark, fontSize: 16, lineHeight: 22 }

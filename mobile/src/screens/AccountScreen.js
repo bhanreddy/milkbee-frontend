@@ -7,8 +7,8 @@ import {
   ScrollView,
   TouchableOpacity,
   Switch,
-  TextInput,
 } from 'react-native';
+import FormInput from '../components/FormInput';
 import { Alert } from '../utils/alerts';
 import { router } from 'expo-router';
 import { ScreenHeader, StoreButton, displayFont } from '../components/Storefront';
@@ -231,26 +231,24 @@ export default function AccountScreen() {
 
           {/* Contact & Address */}
           <Text style={[styles.fieldLabel, { marginTop: 14 }]}>SAVED ADDRESS</Text>
-          <TextInput
+          <FormInput
             style={[styles.input, { minHeight: 50 }]}
             value={address}
             onChangeText={setAddress}
             multiline
             accessibilityLabel="Saved address"
-            placeholderTextColor={Colors.textMuted}
           />
 
           <Text style={[styles.fieldLabel, { marginTop: 12 }]}>REGISTERED MOBILE</Text>
-          <TextInput
+          <FormInput
             style={styles.input}
             value={phone}
             onChangeText={setPhone}
             keyboardType="phone-pad"
             accessibilityLabel="Registered mobile"
-            placeholderTextColor={Colors.textMuted}
           />
           <Text style={styles.fieldLabel}>PIN CODE</Text>
-          <TextInput style={styles.input} value={pincode} onChangeText={setPincode}
+          <FormInput style={styles.input} value={pincode} onChangeText={setPincode}
             keyboardType="number-pad" maxLength={6} accessibilityLabel="PIN code" />
 
 
@@ -544,14 +542,11 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   input: {
-    backgroundColor: Colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    fontSize: 13,
-    color: Colors.primary,
+    minHeight: 44,
+    fontSize: 16,
   },
   saveBtn: {
     backgroundColor: Colors.primary,

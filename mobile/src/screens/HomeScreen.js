@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View
+  ActivityIndicator, Animated, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View
 } from 'react-native';
+import FormInput from '../components/FormInput';
 import { router, useFocusEffect, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -80,8 +81,8 @@ function DeliveryCheck() {
         <Text style={[styles.rowTitle, type.display]}>Check delivery</Text>
       </View>
       <View style={styles.deliveryForm}>
-        <TextInput accessibilityLabel="Delivery PIN code" placeholder="6-digit PIN code"
-          placeholderTextColor={HomeColors.muted} keyboardType="number-pad" returnKeyType="go"
+        <FormInput accessibilityLabel="Delivery PIN code" placeholder="6-digit PIN code"
+          keyboardType="number-pad" returnKeyType="go"
           value={pin} onChangeText={edit} onSubmitEditing={check} style={[styles.pinInput, type.body]} />
         <Pressable accessibilityRole="button" disabled={checking} onPress={check}
           style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
@@ -446,8 +447,7 @@ const styles = StyleSheet.create({
   deliveryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   deliveryTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   deliveryForm: { flexDirection: 'row', flexBasis: 250, flexGrow: 1, flexShrink: 1, maxWidth: 360, gap: 8 },
-  pinInput: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 10, borderRadius: 9, borderWidth: 1,
-    borderColor: HomeColors.line, color: HomeColors.ink, fontSize: 16 },
+  pinInput: { flex: 1, minWidth: 0, minHeight: 44, paddingHorizontal: 10, borderRadius: 9, fontSize: 16 },
   pinResult: { color: HomeColors.forest, fontSize: 14 },
   hero: { flexDirection: 'row', alignItems: 'center', gap: 9, padding: 13, borderRadius: 19, backgroundColor: HomeColors.sage },
   heroWide: { gap: 24, paddingHorizontal: 34, paddingVertical: 24 },

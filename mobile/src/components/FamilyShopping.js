@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import FormInput from './FormInput';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StatusBar } from 'expo-status-bar';
@@ -53,9 +54,9 @@ function Gate({ adult, change, cancel }) {
       <Text style={[s.copy, type.body]}>{adult
         ? 'Only an adult can switch to ordering and sign in. To continue, multiply ' + a + ' by ' + b + '.'
         : 'Enter your age in years to get started. MilkBee remembers your shopping mode on this device. Your age stays private and is discarded.'}</Text>
-      <TextInput accessibilityLabel={adult ? 'Answer' : 'Age in years'} value={value}
+      <FormInput accessibilityLabel={adult ? 'Answer' : 'Age in years'} value={value}
         autoComplete="off" maxLength={3} keyboardType="number-pad" inputMode="numeric"
-        placeholder={adult ? 'Answer' : 'Age in years'} placeholderTextColor={C.muted}
+        placeholder={adult ? 'Answer' : 'Age in years'}
         style={[s.input, type.strong]} onChangeText={v => { setValue(v.replace(/\D/g, '')); setError(''); }}
         onSubmitEditing={submit} />
       {error ? <Text accessibilityRole="alert" style={s.error}>{error}</Text> : null}
@@ -141,7 +142,7 @@ const s = StyleSheet.create({
   title: { fontSize: 34, lineHeight: 39, color: C.forest },
   eyebrow: { fontSize: 13, letterSpacing: 2, color: C.forest },
   copy: { fontSize: 16, lineHeight: 23, color: C.muted },
-  input: { fontSize: 20, padding: 16, marginTop: 8, color: C.ink, backgroundColor: C.card, borderWidth: 1, borderColor: C.muted, borderRadius: 16 },
+  input: { fontSize: 20, padding: 16, marginTop: 8, borderRadius: 16 },
   error: { color: C.error, padding: 8 },
   action: { padding: 16, alignItems: 'center', borderRadius: 16, backgroundColor: C.forest },
   actionText: { color: C.onForest, fontSize: 17, textAlign: 'center' },
