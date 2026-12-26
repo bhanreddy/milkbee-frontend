@@ -55,12 +55,12 @@ where email = 'your-courier@example.com';
 ## Customer and staff flows
 
 - Browse milk, pantry listings, and the batch report. The installed lab record is marked as sample data.
-- Book a milk trial with cash due on arrival, or pick an available daily milk plan. The first delivery date and plan total appear before booking. Plans end after their final scheduled drop, and payment is arranged separately.
+- Book a milk trial with cash due on arrival, or pick an available milk plan. The first delivery date and plan total appear before booking. Plans end after their final scheduled drop, and payment is arranged separately.
 - View the delivery calendar, pause individual subscription drops, set a vacation pause, rebook a finished plan, and cancel eligible one-time orders.
 - Open Delivery goals to track completed milk deliveries, deliveries in returnable glass, and weeks with at least one delivery. Each milestone earns a one-time Gold Coin reward you can claim in Deliveries.
 - Save doorstep details, delivery windows, packaging, and silent-drop preferences. Checkout stores the chosen details with the booking.
 - View the coin ledger and share a personal referral code from Home or Account. A qualifying cash payment credits the referrer at most once per day during the configured reward window.
-- From the admin workspace menu, edit home content and its hero photo, add delivery windows and daily plans, publish batch lab reports, adjust coin balances and referral rewards, and manage passwords. Inventory controls product names, photos, pricing, and homepage visibility. Run the database migration before using these controls on a connected store.
+- From the admin workspace menu, use **Milk plans** to edit schedules, rates, and availability. Use **Inventory → Edit product → Prices, packs and stock** for milk prices, optional trial rates, and shop pack prices. Use **Checkout discounts** to set Gold Coin redemption limits. Pricing changes apply to new bookings. Run the database migration before using the admin workspace on a connected store.
 - Filter and print the dispatch manifest, view stops with saved coordinates on a map, and assign deliveries to routes. Couriers can record cash, report a delivery issue, and complete a stop.
 
 ## Expo app

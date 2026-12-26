@@ -57,6 +57,8 @@ function productInput(body) {
     revision: body.revision,
     legacyMilk: v.flag(body.legacyMilk, 'milk bookings'),
     legacyPrice: body.legacyPrice,
+    trialPrice: body.trialPrice === undefined ? undefined
+      : v.optionalNumber(body.trialPrice, 'trial price per litre', { max: 1000000, decimals: 2 }),
     source: v.string(body.source, 'source', 160),
     launchAt: v.moment(body.launchAt, 'launch date'),
     restockDate: v.date(body.restockDate, 'restock date'),
@@ -114,6 +116,8 @@ async function saveProduct(actor, raw, productId) {
     const basePrice = legacyMilk
       ? price(item.legacyPrice ?? previous?.price, 'milk price per litre')
       : Math.min(...item.variants.map(row => row.price), ...(item.variants.length ? [] : [0]));
+    const details = legacyMilk ? { ...item.details, trialPrice: item.trialPrice === undefined
+      ? previous?.details.trialPrice ?? null : item.trialPrice } : item.details;
     await client.query(`INSERT INTO public.products (id,name,short_name,price,img_url,category_id,publication_state,
         launch_at,restock_date,source_name,details,featured,homepage,notify_enabled,priority,legacy_milk,updated_at)
       VALUES ($1,$2,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,now())
@@ -123,7 +127,7 @@ async function saveProduct(actor, raw, productId) {
         details=excluded.details,featured=excluded.featured,homepage=excluded.homepage,notify_enabled=excluded.notify_enabled,
         priority=excluded.priority,updated_at=now(),revision=products.revision+1`,
     [id,item.name,basePrice,item.images[0] || null,item.category,item.publication,item.launchAt,item.restockDate,
-      item.source || null,item.details,item.featured,item.homepage,item.notifyEnabled,item.priority,legacyMilk]);
+      item.source || null,details,item.featured,item.homepage,item.notifyEnabled,item.priority,legacyMilk]);
 
     await client.query('DELETE FROM public.product_images WHERE product_id=$1', [id]);
     for (const [position, image] of item.images.entries()) {

@@ -1,8 +1,8 @@
 const { plusDays, todayISO } = require('../data/initialData');
-const { catalog, matchesDay, describeSubscription } = require('../data/subscriptionPlans');
-const { readFarmstead, bookablePlans } = require('../data/storeSettings');
+const { matchesDay, describeSubscription } = require('../data/subscriptionPlans');
+const { readFarmstead, bookablePlans, settingsFrom } = require('../data/storeSettings');
 const { makeId, tomorrow, isDate, eligibleDate, customerItems, covers, allowedQuantities, roundMoney,
-  checkoutDetails, validPreferences, checkoutDiscount, error } = require('../data/rules');
+  milkForBooking, checkoutDetails, validPreferences, coinDiscount, checkoutDiscount, error } = require('../data/rules');
 
 async function getPlans(_req, res, next) {
   try { res.json({ success: true, plans: bookablePlans(await readFarmstead()) }); }
@@ -21,19 +21,23 @@ const getSubscriptions = (req, res) => {
 
 function createSubscription(req, res) {
   const data = req.data;
-  const { product = 'a2-cow', plan = 'monthly', quantity = 1, startDate = tomorrow(), redeemCoins } = req.body;
-  const prod = typeof product === 'string' && Object.hasOwn(data.products, product) && data.products[product];
-  const model = bookablePlans(data.farmstead).find(item => item.id === plan)
-    || catalog.find(item => item.id === plan && item.frequency !== 'daily');
+  const { product, plan, quantity = 1, startDate = tomorrow(), redeemCoins, expectedSubtotal, expectedDiscount } = req.body;
+  const prod = milkForBooking(data.products, product);
+  const model = plan === undefined ? bookablePlans(data.farmstead)[0]
+    : bookablePlans(data.farmstead, { includeUnlisted: true }).find(item => item.id === plan);
   if (prod?.publicationStatus && prod.publicationStatus !== 'published') {
     return error(res, 409, 'This milk is unavailable for new bookings.');
   }
   const details = checkoutDetails(data, req.body);
 
+  if (!model && expectedSubtotal !== undefined) return error(res, 409, 'This plan is no longer available. Choose another plan.');
   if (!prod || !model || !allowedQuantities(quantity, 5)) return error(res, 400, 'Choose an available milk, plan, and 0.5–5 litres.');
   const { days, frequency, deliveryCount } = model;
-  if (req.body.days !== undefined && Number(req.body.days) !== days) return error(res, 400, 'The selected plan determines its duration.');
-  if (req.body.frequency !== undefined && req.body.frequency !== frequency) return error(res, 400, 'The selected plan determines its delivery days.');
+  if ((req.body.days !== undefined && Number(req.body.days) !== days)
+    || (req.body.frequency !== undefined && req.body.frequency !== frequency)) {
+    return expectedSubtotal === undefined ? error(res, 400, 'The selected plan determines its schedule.')
+      : error(res, 409, 'The plan’s schedule changed. Review the updated plan before booking.');
+  }
   if (!eligibleDate(startDate)) return error(res, 400, 'Choose a start date from tomorrow onwards.');
   if (!details || !validPreferences(details, data)) return error(res, 400, 'Enter a valid delivery address, mobile number, and preferences.');
   if (!details.zone) return error(res, 400, 'Delivery is unavailable for this PIN code.');
@@ -41,11 +45,15 @@ function createSubscription(req, res) {
   const firstDelivery = Array.from({ length: 7 }, (_, offset) => plusDays(startDate, offset))
     .find(date => matchesDay(frequency, date));
   if (!firstDelivery || !isDate(plusDays(firstDelivery, days - 1))) return error(res, 400, 'Choose an earlier start date.');
+  const subtotal = roundMoney((model.pricePerLitre ?? prod.price) * Number(quantity) * deliveryCount);
+  const discount = coinDiscount(data, redeemCoins, settingsFrom(data.farmstead).pricing.subscriptionCoins, subtotal);
+  if ((expectedSubtotal !== undefined && expectedSubtotal !== subtotal) || (expectedDiscount !== undefined && expectedDiscount !== discount)) {
+    return error(res, 409, 'Your plan price or discount changed. Review the updated total before booking.');
+  }
   const id = makeId('SUB');
-  const subtotal = roundMoney(prod.price * Number(quantity) * deliveryCount);
-  const discount = checkoutDiscount(data, redeemCoins, 50, subtotal, id, 'Subscription discount');
+  checkoutDiscount(data, discount, id, 'Subscription discount');
   const subscription = {
-    ...details, id, owner: 'customer', product, plan, days, quantity: Number(quantity),
+    ...details, id, owner: 'customer', product: prod.id, plan: model.id, days, quantity: Number(quantity),
     frequency, startDate: firstDelivery, discount, total: roundMoney(subtotal - discount),
     planName: model.name, planSchedule: model.schedule,
     status: 'active', deliveryStates: {}, createdAt: new Date().toISOString()

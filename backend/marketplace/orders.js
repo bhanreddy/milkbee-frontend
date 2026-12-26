@@ -1,9 +1,9 @@
 const { createHash, randomUUID } = require('node:crypto');
 const { pool } = require('../config/supabase');
-const { checkoutDetails, validPreferences, eligibleDate, checkoutDiscount, roundMoney } = require('../data/rules');
+const { checkoutDetails, validPreferences, eligibleDate, coinDiscount, checkoutDiscount, roundMoney } = require('../data/rules');
 const { activeCategory, effectivePublication, status } = require('./catalog');
 const { transaction, audit } = require('./transaction');
-const { readFarmstead } = require('../data/storeSettings');
+const { readFarmstead, settingsFrom } = require('../data/storeSettings');
 const v = require('./validation');
 
 function cart(lines) {
@@ -60,14 +60,18 @@ function priceLines(rows, lines) {
   return { items, issues, subtotal: subtotalCents / 100 };
 }
 
-const quote = async raw => priceBasket(pool, cart(raw.lines));
+async function quote(raw) {
+  const lines = cart(raw.lines);
+  const [priced, farmstead] = await Promise.all([priceBasket(pool, lines), readFarmstead()]);
+  return { ...priced, coinLimit: settingsFrom(farmstead).pricing.shopCoins };
+}
 
 function checkoutInput(raw, requestKey) {
   if (!requestKey || !/^[a-zA-Z0-9_-]{8,128}$/.test(requestKey)) throw new v.MarketError('A valid checkout key is required.');
   const date = raw.date;
   if (!eligibleDate(date)) throw new v.MarketError('Choose a delivery date from tomorrow onwards.', 400, 'date');
   const expected = v.number(raw.expectedSubtotal, 'reviewed subtotal', { decimals: 2, max: 999999999 });
-  const expectedDiscount = v.number(raw.expectedDiscount ?? 0, 'reviewed coin discount', { max: 20, decimals: 2 });
+  const expectedDiscount = v.number(raw.expectedDiscount ?? 0, 'reviewed coin discount', { max: 1000000, decimals: 2 });
   const redeem = v.flag(raw.redeemCoins, 'Gold Coin redemption');
   return { date, expected, expectedDiscount, redeem };
 }
@@ -101,8 +105,9 @@ async function placeOrder(userId, raw, requestKey) {
     const { rows: [{ balance }] } = await client.query('SELECT coalesce(sum(amount),0)::float AS balance FROM public.coin_ledger WHERE user_id=$1', [userId]);
     const orderId = 'SHOP-' + randomUUID();
     const data = { coinLedger: [{ amount: balance }] };
-    const discount = checkoutDiscount(data, redeem, 20, priced.subtotal, orderId, 'Marketplace order discount');
+    const discount = coinDiscount(data, redeem, settingsFrom(delivery.farmstead).pricing.shopCoins, priced.subtotal);
     if (discount !== expectedDiscount) throw new v.MarketError('Your available coin discount changed. Review your basket again.', 409);
+    checkoutDiscount(data, discount, orderId, 'Marketplace order discount');
     const total = roundMoney(priced.subtotal - discount);
     const quantity = priced.items.reduce((sum, row) => sum + row.quantity, 0);
     const label = priced.items.length === 1 ? priced.items[0].name : 'MilkBee shop order';

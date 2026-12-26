@@ -285,6 +285,7 @@ const pages = {
   home: ['Home screen', 'Update the photos and content customers see on their home screen.'],
   slots: ['Delivery windows', 'Set the windows customers can select at checkout.'],
   plans: ['Milk plans', 'Manage subscription pricing, durations, and availability.'],
+  pricing: ['Checkout discounts', 'Set how many Gold Coins customers can redeem at checkout.'],
   referral: ['Referral coins', 'Set the Gold Coin rewards for successful referrals.'],
   password: ['Password', 'Update the password for your administrator account.']
 };
@@ -293,7 +294,8 @@ export default function ManagementScreen({ section }) {
   const { authStatus } = useAuth();
   const [title, detail] = pages[section];
   const actions = section === 'home' ? <StoreButton label="Manage showcase" href="/admin?section=storefront" tone="light" endIcon="arrow-forward" />
-    : section === 'Inventory' ? <StoreButton label="Open shop" href="/shop" tone="light" icon="open-outline" /> : null;
+    : section === 'Inventory' ? <StoreButton label="Open shop" href="/shop" tone="light" icon="open-outline" />
+      : section === 'plans' ? <StoreButton label="Edit milk and pack prices" href="/inventory" tone="light" endIcon="arrow-forward" /> : null;
   return <AdminPage title={title} detail={detail} actions={actions}>
     {authStatus?.mode === 'demo' ? <DemoManagement section={section} />
       : section === 'Customers' ? <Customers /> : section === 'Inventory' ? <Inventory />

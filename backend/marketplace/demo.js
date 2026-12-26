@@ -1,6 +1,7 @@
 const demo = require('../data/storage');
 const { withMilkPhoto } = require('../controllers/productsController');
-const { checkoutDetails, validPreferences, checkoutDiscount, makeId, roundMoney } = require('../data/rules');
+const { checkoutDetails, validPreferences, coinDiscount, checkoutDiscount, makeId, roundMoney } = require('../data/rules');
+const { settingsFrom } = require('../data/storeSettings');
 const { cart, priceLines, checkoutInput } = require('./orders');
 const v = require('./validation');
 
@@ -84,7 +85,7 @@ function quote(raw, data = demo.get()) {
   const rows = demoProducts(data).flatMap(product => product.variants.map(variant => ({
     ...variant, productId: product.id, name: product.name, tax: 0, purchase_limit: variant.purchaseLimit, show_stock: true
   })));
-  return priceLines(rows, lines);
+  return { ...priceLines(rows, lines), coinLimit: settingsFrom(data.farmstead).pricing.shopCoins };
 }
 
 function checkout(req, res) {
@@ -100,8 +101,9 @@ function checkout(req, res) {
     if (!address || !validPreferences(address, req.data)) throw new v.MarketError('Enter a valid address and mobile number.');
     if (!address.zone) throw new v.MarketError('MilkBee does not currently deliver to that PIN code.');
     const id = makeId('SHOP');
-    const discount = checkoutDiscount(data, redeem, 20, priced.subtotal, id, 'Marketplace order discount');
+    const discount = coinDiscount(data, redeem, priced.coinLimit, priced.subtotal);
     if (discount !== expectedDiscount) throw new v.MarketError('Your available coin discount changed. Review your basket again.', 409);
+    checkoutDiscount(data, discount, id, 'Marketplace order discount');
     const order = { ...address, id, owner: 'customer', date, subtotal: priced.subtotal, discount,
       total: roundMoney(priced.subtotal - discount), quantity: priced.items.reduce((sum, item) => sum + item.quantity, 0),
       productName: priced.items.length === 1 ? priced.items[0].name : 'MilkBee shop order', marketplaceLines: priced.items,

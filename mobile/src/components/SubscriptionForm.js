@@ -80,20 +80,20 @@ export function SubscriptionSetup({ plans, model, selectPlan, products, product,
       <Heading headingRef={headingRef}>Choose a plan</Heading>
       <View accessibilityRole="radiogroup" accessibilityLabel="Milk plan" style={[styles.options, twoColumns && styles.optionGrid]}>
         {plans.map(plan => <Choice key={plan.id} featured motion={motion} title={plan.name} detail={plan.schedule || deliveryCountLabel(plan.deliveryCount)}
-          price={money(product.price * quantity * plan.deliveryCount)} active={plan.id === model.id}
+          price={money((plan.pricePerLitre ?? product.price) * quantity * plan.deliveryCount)} active={plan.id === model.id}
           onPress={() => selectPlan(plan.id)} style={twoColumns && styles.half} />)}
       </View>
     </View>
     <View style={styles.section}>
       <Heading>Choose your milk</Heading>
       <View accessibilityRole="radiogroup" accessibilityLabel="Milk variety" style={styles.options}>
-        {products.map(milk => <Choice key={milk.id} title={milk.name} detail={`${money(milk.price)} / litre`} image={milk.img}
+        {products.map(milk => <Choice key={milk.id} title={milk.name} detail={`${money(model.pricePerLitre ?? milk.price)} / litre`} image={milk.img}
           active={milk.id === product.id} onPress={() => selectMilk(milk.id)} />)}
       </View>
       <View style={[styles.quantityRow, compact && styles.quantityStack]}>
         <View style={styles.choiceCopy}>
           <Text style={[styles.choiceTitle, type.strong]}>Litres per delivery</Text>
-          <Text style={[styles.detail, type.body]}>{money(product.price * quantity)} per delivery</Text>
+          <Text style={[styles.detail, type.body]}>{money((model.pricePerLitre ?? product.price) * quantity)} per delivery</Text>
         </View>
         <View style={styles.stepper}>
           <StepButton label="Decrease quantity" icon="remove" disabled={quantity <= 0.5} onPress={() => changeQuantity(-0.5)} />
@@ -144,7 +144,7 @@ function DeliveryDate({ tomorrow, date, firstDelivery, updateDate, customDate, t
 }
 
 export function SubscriptionDelivery({ headingRef, timing, windows, changeSlot, bottlePref, changeBottle,
-  canOrder, fields, markAddressPosition, coinBalance, coinDiscount, redeemCoins, changeCoins, disabled, compact, twoColumns }) {
+  canOrder, fields, markAddressPosition, coinBalance, coinLimit, coinDiscount, redeemCoins, changeCoins, disabled, compact, twoColumns }) {
   const type = useHomeType();
   return <>
     <View style={styles.section}>
@@ -176,11 +176,11 @@ export function SubscriptionDelivery({ headingRef, timing, windows, changeSlot, 
           {...props} editable={!disabled} style={twoColumns && (fullWidth ? styles.full : styles.half)} />)}
       </View> : <Text style={[styles.detail, type.body]}>Sign in to use your saved address or enter a new one.</Text>}
     </View>
-    {canOrder && coinBalance > 0 ? <View style={styles.coinCard}>
+    {canOrder && coinBalance > 0 && coinLimit > 0 ? <View style={styles.coinCard}>
       <View style={styles.coinIcon}><Ionicons name="medal-outline" size={22} color={C.onGold} accessible={false} /></View>
       <View style={styles.choiceCopy}>
         <Text style={[styles.choiceTitle, type.strong]}>Use Gold Coins</Text>
-        <Text style={[styles.detail, type.body]}>{coinDiscount > 0 ? `${money(coinDiscount)} off this plan` : `${coinBalance} available · Up to ₹50 off`}</Text>
+        <Text style={[styles.detail, type.body]}>{coinDiscount > 0 ? `${money(coinDiscount)} off this plan` : `${coinBalance} available · Up to ${money(coinLimit)} off`}</Text>
       </View>
       <Switch accessibilityLabel="Use Gold Coins" value={redeemCoins} onValueChange={changeCoins} disabled={disabled}
         trackColor={{ false: C.line, true: C.forestAccent }} thumbColor={C.card} />

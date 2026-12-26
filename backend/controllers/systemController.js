@@ -30,7 +30,8 @@ async function getStoreSettings(_req, res, next) {
   try {
     const farmstead = await readFarmstead();
     const slots = activeSlots({ farmstead }).map(({ id, name }) => ({ id, name, window: slotName(id, farmstead) }));
-    res.json({ success: true, slots, referral: settingsFrom(farmstead).referral });
+    const { referral, pricing } = settingsFrom(farmstead);
+    res.json({ success: true, slots, referral, pricing });
   } catch (error) { next(error); }
 }
 

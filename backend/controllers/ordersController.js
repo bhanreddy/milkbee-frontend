@@ -1,13 +1,14 @@
 const { todayISO } = require('../data/initialData');
+const { settingsFrom } = require('../data/storeSettings');
 const { makeId, tomorrow, eligibleDate, customerItems, allowedQuantities, roundMoney,
-  checkoutDetails, validPreferences, checkoutDiscount, error } = require('../data/rules');
+  milkForBooking, checkoutDetails, validPreferences, coinDiscount, checkoutDiscount, error } = require('../data/rules');
 
 const getOrders = (req, res) => res.json({ success: true, orders: customerItems(req.data.orders) });
 
 function createOrder(req, res) {
   const data = req.data;
-  const { product = 'a2-cow', quantity = 1, date = tomorrow(), redeemCoins } = req.body;
-  const prod = typeof product === 'string' && Object.hasOwn(data.products, product) && data.products[product];
+  const { product, quantity = 1, date = tomorrow(), redeemCoins, expectedSubtotal, expectedDiscount } = req.body;
+  const prod = milkForBooking(data.products, product);
   if (prod?.publicationStatus && prod.publicationStatus !== 'published') {
     return error(res, 409, 'This milk is unavailable for new bookings.');
   }
@@ -18,11 +19,15 @@ function createOrder(req, res) {
   if (!details || !validPreferences(details, data)) return error(res, 400, 'Enter a valid delivery address, mobile number, and preferences.');
   if (!details.zone) return error(res, 400, 'Delivery is unavailable for this PIN code.');
 
+  const subtotal = roundMoney((prod.trialPrice ?? prod.price) * Number(quantity));
+  const discount = coinDiscount(data, redeemCoins, settingsFrom(data.farmstead).pricing.trialCoins, subtotal);
+  if ((expectedSubtotal !== undefined && expectedSubtotal !== subtotal) || (expectedDiscount !== undefined && expectedDiscount !== discount)) {
+    return error(res, 409, 'Your trial price or discount changed. Review the updated total before booking.');
+  }
   const id = makeId('COD');
-  const subtotal = roundMoney(prod.price * Number(quantity));
-  const discount = checkoutDiscount(data, redeemCoins, 20, subtotal, id, 'One-time delivery discount');
+  checkoutDiscount(data, discount, id, 'One-time delivery discount');
   const order = {
-    ...details, id, owner: 'customer', product, productName: prod.name, date, quantity: Number(quantity),
+    ...details, id, owner: 'customer', product: prod.id, productName: prod.name, date, quantity: Number(quantity),
     subtotal, discount, total: roundMoney(subtotal - discount), paymentMode: 'Cash on Arrival (COD)',
     status: 'confirmed', codCollected: false, createdAt: new Date().toISOString()
   };

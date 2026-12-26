@@ -12,14 +12,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Colors } from '../theme/colors';
 import { api } from '../api/client';
+import { money } from './Storefront';
+
+const redemptionRules = [['Subscriptions', 'subscriptionCoins'], ['Trial deliveries', 'trialCoins'], ['Shop orders', 'shopCoins']];
 
 export default function GoldCoinsModal({ visible, onClose, balance = 0, referralCode }) {
   const insets = useSafeAreaInsets();
   const [ledger, setLedger] = useState([]);
+  const [pricing, setPricing] = useState(null);
   const [ledgerMessage, setLedgerMessage] = useState('Loading coin activity…');
   useEffect(() => {
     if (!visible) return;
     let active = true;
+    api.getStoreSettings(true).then(data => {
+      if (active) setPricing(data.pricing);
+    }).catch(() => { if (active) setPricing(null); });
     api.getCoins().then(data => {
       if (!active) return;
       setLedger(data.ledger);
@@ -85,14 +92,11 @@ export default function GoldCoinsModal({ visible, onClose, balance = 0, referral
             {/* Redemption Guidelines */}
             <Text style={styles.sectionHeading}>TRANSPARENT REDEMPTION RULES</Text>
             <View style={styles.guidelinesBox}>
-              <View style={styles.guideRow}>
+              {pricing ? redemptionRules.map(([label, key]) => <View key={key} style={styles.guideRow}>
                 <Ionicons name="checkmark-circle" size={16} color={Colors.pastureDark} />
-                <Text style={styles.guideText}><Text style={{ fontWeight: '800' }}>Subscriptions:</Text> Redeem up to 50 coins (₹50 discount) per subscription schedule.</Text>
-              </View>
-              <View style={styles.guideRow}>
-                <Ionicons name="checkmark-circle" size={16} color={Colors.pastureDark} />
-                <Text style={styles.guideText}><Text style={{ fontWeight: '800' }}>Single COD Drops:</Text> Redeem up to 20 coins (₹20 discount) on morning one-time deliveries.</Text>
-              </View>
+                <Text style={styles.guideText}><Text style={{ fontWeight: '800' }}>{label}:</Text>{' '}
+                  {pricing[key] ? `Redeem up to ${pricing[key]} coins (${money(pricing[key])} off).` : 'Coin redemption is unavailable.'}</Text>
+              </View>) : null}
               <View style={styles.guideRow}>
                 <Ionicons name="checkmark-circle" size={16} color={Colors.pastureDark} />
                 <Text style={styles.guideText}><Text style={{ fontWeight: '800' }}>No Expiry:</Text> Founding Member coins never expire so long as your account remains active.</Text>

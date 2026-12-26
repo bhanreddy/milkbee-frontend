@@ -29,6 +29,9 @@ const mutableDate = (sub, date) => covers(sub, date) && sub.status === 'active'
 const allowedQuantities = (value, max) => ['number', 'string'].includes(typeof value)
   && Number(value) >= 0.5 && Number(value) <= max && Number.isInteger(Number(value) * 2);
 const bottleName = bottle => bottle === 'pouch' ? 'Pouch' : 'Returnable glass bottle';
+const milkForBooking = (products, id) => id === undefined
+  ? Object.values(products).find(product => !product.publicationStatus || product.publicationStatus === 'published')
+  : typeof id === 'string' && Object.hasOwn(products, id) ? products[id] : undefined;
 
 function deliveryRange(query) {
   const from = query.from || todayISO();
@@ -74,13 +77,15 @@ function validPreferences(item, data) {
     && typeof item.silentDrop === 'boolean';
 }
 
-function checkoutDiscount(data, redeem, max, subtotal, reference, reason) {
-  const discount = redeem === true ? roundMoney(Math.max(0, Math.min(balanceOf(data), max, subtotal))) : 0;
+function coinDiscount(data, redeem, max, subtotal) {
+  return redeem === true ? roundMoney(Math.max(0, Math.min(balanceOf(data), max, subtotal))) : 0;
+}
+
+function checkoutDiscount(data, discount, reference, reason) {
   if (discount) data.coinLedger.push({ id: 'USE-' + reference, date: todayISO(), amount: -discount, reason });
-  return discount;
 }
 
 module.exports = {
   makeId, isDate, isPincode, tomorrow, eligibleDate, balanceOf, roundMoney, error, customerItems, isMarketplaceOrder, orderQuantity, orderPickingList, stopStatus, covers,
-  mutableDate, allowedQuantities, checkoutDetails, validPreferences, checkoutDiscount, slotName, bottleName, deliveryRange
+  mutableDate, allowedQuantities, milkForBooking, checkoutDetails, validPreferences, coinDiscount, checkoutDiscount, slotName, bottleName, deliveryRange
 };

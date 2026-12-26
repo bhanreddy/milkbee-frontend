@@ -11,7 +11,7 @@ export function useDeliveryWindows(value) {
   const load = useCallback(() => {
     const id = ++sequence.current;
     setError('');
-    api.getStoreSettings(true).then(data => {
+    return api.getStoreSettings(true).then(data => {
       if (id === sequence.current) setSettings(data);
     }).catch(failure => { if (id === sequence.current) setError(failure.message); });
   }, []);
@@ -21,7 +21,8 @@ export function useDeliveryWindows(value) {
   }, [load]));
   const slots = settings?.slots || [];
   const selected = slots.find(slot => slot.id === value) || slots[0];
-  return { slots, selected, error, loading: !settings && !error, retry: load, referral: settings?.referral };
+  return { slots, selected, error, loading: !settings && !error, retry: load,
+    referral: settings?.referral, pricing: settings?.pricing };
 }
 
 export default function DeliveryWindows({ windows, onChange, disabled }) {

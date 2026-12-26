@@ -54,7 +54,7 @@ export default function DailyOrderScreen() {
   const columns = width >= 750 && fontScale <= 1.25;
   const twoProductsPerRow = width / fontScale < 355;
   const { profile, coins, refreshUser, canOrder, loading: accountLoading } = useAuth();
-  const initialProduct = (typeof params.product === 'string' && params.product) || 'a2-cow';
+  const initialProduct = typeof params.product === 'string' ? params.product : null;
   const selection = typeof params.selection === 'string' ? params.selection : initialProduct;
   const [productChoice, setProductChoice] = useState(null);
   const [quantity, setQuantity] = useState(1);
@@ -100,8 +100,9 @@ export default function DailyOrderScreen() {
   const detailsValid = !nameError && !phoneError && !pinError && !addressError;
   const showAddressInputs = canOrder && (editAddress || !detailsValid);
   const coinBalance = Math.max(0, coins ?? 0);
-  const subtotal = Math.round((product?.price ?? 0) * quantity * 100) / 100;
-  const discount = redeemCoins ? Math.round(Math.min(subtotal, coinBalance, 20) * 100) / 100 : 0;
+  const coinLimit = windows.pricing?.trialCoins ?? 0;
+  const subtotal = Math.round((product?.trialPrice ?? product?.price ?? 0) * quantity * 100) / 100;
+  const discount = redeemCoins ? Math.round(Math.min(subtotal, coinBalance, coinLimit) * 100) / 100 : 0;
   const total = Math.max(0, subtotal - discount);
 
   async function placeOrder() {
@@ -125,11 +126,13 @@ export default function DailyOrderScreen() {
     try {
       const { order } = await api.createOrder({
         product: product.id, quantity, date, deliverySlot: windows.selected.id, redeemCoins: discount > 0,
+        expectedSubtotal: subtotal, expectedDiscount: discount,
         name: name.trim(), phone: phone.trim(), pincode: pincode.trim(), address: address.trim(),
       });
       setConfirmation({ selection, order });
       void refreshUser();
     } catch (err) {
+      if (err.status === 409) await Promise.all([loadProducts(), windows.retry(), refreshUser().catch(() => {})]);
       setBookingError(err.message || 'Could not place your order. Try again.');
     } finally {
       orderPending.current = false;
@@ -191,7 +194,7 @@ export default function DailyOrderScreen() {
                   {products.map(item => {
                     const active = product?.id === item.id;
                     return <Pressable key={item.id} accessibilityRole="radio"
-                      accessibilityLabel={`${item.name}, ${money(item.price)} per litre`}
+                      accessibilityLabel={`${item.name}, ${money(item.trialPrice ?? item.price)} per litre`}
                       aria-checked={active} disabled={submitting}
                       onPress={() => setProductChoice({ source: selection, id: item.id })}
                       style={({ pressed }) => [styles.productCard, twoProductsPerRow && styles.productHalf,
@@ -205,7 +208,7 @@ export default function DailyOrderScreen() {
                       <View style={styles.productInfo}>
                         <Text style={styles.productName}>{item.name}</Text>
                         {item.fat ? <Text style={styles.productFat}>{item.fat} fat</Text> : null}
-                        <Text style={styles.productPrice}>{money(item.price)}<Text style={styles.unit}> / L</Text></Text>
+                        <Text style={styles.productPrice}>{money(item.trialPrice ?? item.price)}<Text style={styles.unit}> / L</Text></Text>
                       </View>
                     </Pressable>;
                   })}
@@ -286,11 +289,11 @@ export default function DailyOrderScreen() {
               </View> : <Text style={styles.bodyText}>{accountLoading ? 'Checking for a saved address…' : 'Sign in to use your saved address.'}</Text>}
             </View>
 
-            {coinBalance > 0 ? <View style={styles.rewards}>
+            {coinBalance > 0 && coinLimit > 0 ? <View style={styles.rewards}>
               <View style={styles.rewardIcon}><Ionicons name="ribbon-outline" size={22} color={Colors.amberDark} accessible={false} /></View>
               <View style={styles.flex}>
                 <Text style={styles.summaryValue}>Use Gold Coins</Text>
-                <Text style={styles.rewardDetail}>{discount ? `${money(discount)} off this order` : `${coinBalance} available · Up to ${money(20)} off`}</Text>
+                <Text style={styles.rewardDetail}>{discount ? `${money(discount)} off this order` : `${coinBalance} available · Up to ${money(coinLimit)} off`}</Text>
               </View>
               <Switch value={redeemCoins} onValueChange={setRedeemCoins} disabled={submitting} accessibilityLabel="Use Gold Coins"
                 trackColor={{ false: Colors.surfaceBorderStrong, true: Colors.pasture }} thumbColor={Colors.white} />

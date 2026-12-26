@@ -58,7 +58,11 @@ test('staff management enforces roles and persists targeted business updates', {
       await pool.query('DELETE FROM public.market_audit_log WHERE actor_id=ANY($1)', [Object.values(users)]);
       await pool.query('DELETE FROM public.orders WHERE user_id=ANY($1)', [Object.values(users)]);
       await pool.query('DELETE FROM public.subscriptions WHERE user_id=ANY($1)', [Object.values(users)]);
-      if (newProductId) await pool.query('DELETE FROM public.products WHERE id=$1', [newProductId]);
+      if (newProductId) {
+        await pool.query(`DELETE FROM public.inventory_adjustments WHERE variant_id IN (
+          SELECT id FROM public.product_variants WHERE product_id=$1)`, [newProductId]);
+        await pool.query('DELETE FROM public.products WHERE id=$1', [newProductId]);
+      }
       await pool.query('DELETE FROM auth.users WHERE id=ANY($1)', [[...Object.values(users), newSignup]]);
     } finally {
       await pool.end();
@@ -199,12 +203,13 @@ test('staff management enforces roles and persists targeted business updates', {
   const plansPath = staff + '/settings/plans';
   const plans = await call(plansPath, 'admin');
   const plan = { id: 'test-plan', name: 'Test fortnight', days: 14, schedule: '14 daily drops', active: true };
-  await call(plansPath, 'admin', 'PUT', { ...plans, value: [...plans.value, plan] });
+  const savedPlans = await call(plansPath, 'admin', 'PUT', { ...plans, value: [...plans.value, plan] });
   const { plans: publicPlans } = await call('/subscriptions/plans');
   assert(!publicPlans.some(item => ['weekdays', 'weekends'].includes(item.id)));
   assert.equal(publicPlans.find(item => item.id === plan.id).deliveryCount, 14);
   const product = await call('/shop/manage/products', 'admin', 'POST', { name: 'Test farm milk', categoryId: 'dairy',
-    publication: 'published', legacyMilk: true, legacyPrice: 80, images: ['/assets/milk-a2-cow.jpg'] }, 201);
+    publication: 'published', legacyMilk: true, legacyPrice: 80, images: ['/assets/milk-a2-cow.jpg'],
+    variants: [{ sku: 'PRICE-' + randomUUID(), label: 'Test pack', price: 70, stock: 5 }] }, 201);
   newProductId = product.product.id;
   assert((await call('/products')).list.some(item => item.id === newProductId && item.img === '/assets/milk-a2-cow.jpg'));
   const { subscription: booking } = await call('/subscriptions', 'customer', 'POST',
@@ -216,6 +221,55 @@ test('staff management enforces roles and persists targeted business updates', {
   const { order: trial } = await call('/orders', 'customer', 'POST',
     { product: newProductId, deliverySlot: newSlot.id }, 201, randomUUID());
   assert.equal(trial.deliveryWindow, '9:00–10:00 AM');
+  assert.equal(trial.total, 80);
+
+  const pricePath = staff + '/settings/pricing';
+  const pricing = await call(pricePath, 'admin');
+  const discounts = { subscriptionCoins: 12, trialCoins: 0, shopCoins: 32 };
+  await call(pricePath, 'customer', 'PUT', { ...pricing, value: discounts }, 403);
+  await call(pricePath, 'admin', 'PUT', { ...pricing, value: discounts });
+  assert.deepEqual((await call('/system/store-settings')).pricing, discounts);
+
+  const weekdays = { ...plan, frequency: 'weekdays', schedule: 'Weekday deliveries', pricePerLitre: 64.5 };
+  const replacePlan = value => savedPlans.value.map(item => item.id === plan.id ? value : item);
+  await call(plansPath, 'admin', 'PUT', { ...savedPlans, value: replacePlan({ ...weekdays, days: 13 }) }, 400);
+  const changedPlans = await call(plansPath, 'admin', 'PUT', { ...savedPlans, value: replacePlan(weekdays) });
+  const configured = (await call('/subscriptions/plans')).plans.find(item => item.id === plan.id);
+  assert.equal(configured.pricePerLitre, 64.5);
+  assert.equal(configured.deliveryCount, 10);
+  const checkout = { product: newProductId, plan: plan.id, deliverySlot: newSlot.id, days: 14, redeemCoins: true };
+  await call('/subscriptions', 'customer', 'POST',
+    { ...checkout, frequency: 'daily', expectedSubtotal: 645, expectedDiscount: 12 }, 409, randomUUID());
+  const { subscription: repriced } = await call('/subscriptions', 'customer', 'POST',
+    { ...checkout, frequency: 'weekdays', expectedSubtotal: 645, expectedDiscount: 12 }, 201, randomUUID());
+  assert.equal(repriced.total, 633);
+  await call(plansPath, 'admin', 'PUT', { ...changedPlans,
+    value: replacePlan({ ...weekdays, active: false }) });
+  assert(!(await call('/subscriptions/plans')).plans.some(item => item.id === plan.id));
+  await call('/subscriptions', 'customer', 'POST', { ...checkout, expectedSubtotal: 645 }, 409, randomUUID());
+  const originalBooking = (await call('/subscriptions', 'customer')).subscriptions.find(item => item.id === booking.id);
+  assert.equal(originalBooking.total, 1120);
+  assert.equal(originalBooking.deliveryCount, 14);
+
+  const [pack] = product.product.variants;
+  await call('/shop/manage/products/' + newProductId, 'admin', 'PUT', {
+    ...product.product, legacyPrice: 90, trialPrice: 48.25, variants: [{ ...pack, price: 74.25 }]
+  });
+  assert.equal((await call('/products')).products[newProductId].trialPrice, 48.25);
+  const orderInput = { product: newProductId, deliverySlot: newSlot.id, redeemCoins: true };
+  await call('/orders', 'customer', 'POST', { ...orderInput, expectedSubtotal: 80, expectedDiscount: 0 }, 409, randomUUID());
+  const { order: editedTrial } = await call('/orders', 'customer', 'POST',
+    { ...orderInput, expectedSubtotal: 48.25, expectedDiscount: 0 }, 201, randomUUID());
+  assert.equal(editedTrial.total, 48.25);
+  const lines = [{ variantId: pack.id, quantity: 1 }];
+  const cart = await call('/shop/cart/quote', null, 'POST', { lines });
+  assert.equal(cart.coinLimit, 32);
+  assert.equal(cart.subtotal, 74.25);
+  const { order: shopOrder } = await call('/shop/orders', 'customer', 'POST',
+    { lines, date: tomorrow(), redeemCoins: true, expectedSubtotal: 74.25, expectedDiscount: 32 }, 201, randomUUID());
+  assert.equal(shopOrder.total, 42.25);
+  assert.equal((await call('/orders', 'customer')).orders.find(item => item.id === trial.id).total, 80);
+
   await call(slotsPath, 'admin', 'PUT', { ...savedSlots,
     value: slots.value.concat({ ...newSlot, active: false }) });
   await call('/orders', 'customer', 'POST', { deliverySlot: newSlot.id }, 400, randomUUID());

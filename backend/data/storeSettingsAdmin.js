@@ -2,6 +2,7 @@ const { pool } = require('../config/supabase');
 const { transaction, audit } = require('../marketplace/transaction');
 const v = require('../marketplace/validation');
 const { defaults, readFarmstead, settingsFrom } = require('./storeSettings');
+const { deliveryDays } = require('./subscriptionPlans');
 
 function section(farmstead, key) {
   if (!Object.hasOwn(defaults, key)) throw new v.MarketError('Settings section not found.', 404);
@@ -36,8 +37,8 @@ function clock(value, label) {
   return value;
 }
 
-function collection(input, key, previous, details) {
-  const items = v.list(input, key, 24).map(item => {
+function collection(input, key, previous, details, maximum = 24) {
+  const items = v.list(input, key, maximum).map(item => {
     v.object(item, key);
     return {
       id: v.id(item.id, 'ID').toLowerCase(),
@@ -65,14 +66,27 @@ const validators = {
     return slots;
   },
   plans: (input, previous) => collection(input, 'milk plans', previous, item => {
-    if (['weekdays', 'weekends'].includes(String(item.id).toLowerCase())) {
-      throw new v.MarketError('This ID belongs to a legacy plan. Choose a different ID.');
+    const saved = previous.find(plan => plan.id === String(item.id).toLowerCase());
+    const frequency = v.choice(item.frequency ?? saved?.frequency ?? 'daily', Object.keys(deliveryDays), 'delivery frequency');
+    const days = v.number(item.days, 'duration in days', { min: 1, max: 366 });
+    if (frequency !== 'daily' && days % 7 !== 0) {
+      throw new v.MarketError('Use a whole number of weeks for a weekday or weekend plan.');
     }
     return {
-      days: v.number(item.days, 'number of delivery days', { min: 1, max: 366 }),
-      schedule: v.string(item.schedule, 'schedule description', 90, true)
+      days, frequency, schedule: v.string(item.schedule, 'schedule description', 90),
+      listed: v.flag(item.listed, 'visibility in Plans', saved?.listed ?? true),
+      pricePerLitre: item.pricePerLitre === undefined ? saved?.pricePerLitre ?? null
+        : v.optionalNumber(item.pricePerLitre, 'plan price per litre', { max: 1000000, decimals: 2 })
     };
-  }),
+  }, 26),
+  pricing: body => {
+    v.object(body, 'checkout discounts');
+    return {
+      subscriptionCoins: v.number(body.subscriptionCoins, 'subscription coin limit', { max: 1000000 }),
+      trialCoins: v.number(body.trialCoins, 'trial coin limit', { max: 1000000 }),
+      shopCoins: v.number(body.shopCoins, 'shop coin limit', { max: 1000000 })
+    };
+  },
   referral: body => {
     v.object(body, 'referral settings');
     return {

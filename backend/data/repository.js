@@ -3,6 +3,7 @@ const { todayISO } = require('./initialData');
 const { readHeroCards } = require('./heroCards');
 
 const productColumns = 'id, name, short_name AS short, tagline, badge, price::float, fat, snf, notes, img_url AS img, ' +
+  "(details->>'trialPrice')::float AS \"trialPrice\", " +
   'public.market_publication(publication_state, launch_at, now()) AS "publicationStatus"';
 const customerColumns = `id, full_name AS name, email, phone, address, landmark, city, pincode,
   delivery_slot AS "deliverySlot", bottle_pref AS "bottlePref", silent_drop AS "silentDrop",

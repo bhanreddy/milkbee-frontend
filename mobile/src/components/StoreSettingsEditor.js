@@ -19,13 +19,17 @@ const homeGroups = [
   ['Next delivery', null, [['deliveryTitle', 'Title', 40]]]
 ];
 
-const title = { home: 'Home screen', slots: 'Delivery windows', plans: 'Milk plans', referral: 'Referral coins' };
+const title = { home: 'Home screen', slots: 'Delivery windows', plans: 'Milk plans', pricing: 'Gold Coin limits', referral: 'Referral coins' };
 const description = {
   home: 'Update the text and photo customers see on Home. Manage featured milk products in Inventory.',
   slots: 'Available windows appear at sign-up, in customer preferences, and when booking milk. Enter times in IST.',
-  plans: 'Edit the daily plans customers can book. A plan’s price uses the product’s litre price and number of deliveries.',
+  plans: 'Edit the schedule, availability, and rate for new bookings. Leave the plan rate blank to use each milk’s price from Inventory.',
+  pricing: 'Enter 0 to turn off redemption for that type of booking.',
   referral: 'Choose how many coins a qualifying paid delivery earns. Rewards are limited to one per day for each referred customer.'
 };
+
+const frequencies = [['daily', 'Every day'], ['weekdays', 'Weekdays'], ['weekends', 'Weekends']];
+const coinLimits = [['subscriptionCoins', 'Milk plan coin limit'], ['trialCoins', 'Trial coin limit'], ['shopCoins', 'Shop order coin limit']];
 
 function HomeFields({ value, update, disabled, onUploadState }) {
   return homeGroups.map(([group, visibility, fields]) => <View key={group} style={styles.panel}>
@@ -50,18 +54,20 @@ function CollectionFields({ value, setValue, saved, section, disabled }) {
   const item = value[index];
   const slots = section === 'slots';
   const noun = slots ? 'delivery window' : 'milk plan';
+  const maximum = slots ? 24 : 26;
   const update = (key, next) => setValue(items => items.map((row, position) => position === index ? { ...row, [key]: next } : row));
   const fields = slots
     ? [['start', 'From (HH:MM)', 5], ['end', 'Until (HH:MM)', 5]]
-    : [['days', 'Number of delivery days', 3, 'number-pad'], ['schedule', 'Schedule description', 90]];
+    : [['days', 'Duration in calendar days', 3, 'number-pad'], ['schedule', 'Schedule description (optional)', 90],
+      ['pricePerLitre', 'Plan price per litre (₹, optional)', 12, 'decimal-pad']];
   const savedItem = saved[index];
 
   return <View style={styles.panel}>
     {value.map((item, position) => <StoreButton key={position}
-      label={`${item.name || `New ${noun}`}${item.active ? '' : ' (hidden)'}`}
+      label={`${item.name || `New ${noun}`}${!item.active ? ' (unavailable)' : !slots && item.listed === false ? ' (unlisted)' : ''}`}
       tone={position === index ? 'primary' : 'light'} disabled={disabled} icon="create-outline" onPress={() => setIndex(position)} />)}
-    <StoreButton label={`Add ${noun}`} tone="light" disabled={disabled || value.length >= 24} onPress={() => {
-      const entry = slots ? { start: '08:30', end: '09:30' } : { days: '14', schedule: 'Every day for 14 days' };
+    <StoreButton label={`Add ${noun}`} tone="light" disabled={disabled || value.length >= maximum} onPress={() => {
+      const entry = slots ? { start: '08:30', end: '09:30' } : { days: '', schedule: '', frequency: 'daily', listed: true };
       setIndex(value.length);
       setValue(items => [...items, { name: '', id: '', active: true, ...entry }]);
     }} />
@@ -69,10 +75,15 @@ function CollectionFields({ value, setValue, saved, section, disabled }) {
       <Input label="Name" value={item.name} onChangeText={next => update('name', next)} maxLength={60} readOnly={disabled} />
       <Input label="ID (letters, numbers, hyphens)" value={item.id} onChangeText={next => update('id', next)}
         maxLength={100} readOnly={disabled || Boolean(savedItem)} />
+      {!slots ? <Choices label="Delivery frequency" options={frequencies} value={item.frequency}
+        disabled={disabled} onChange={next => update('frequency', next)} /> : null}
       {fields.map(([key, label, maxLength, keyboardType]) => <Input key={key} label={label}
-        value={String(item[key])} onChangeText={next => update(key, next)} maxLength={maxLength} keyboardType={keyboardType}
+        value={String(item[key] ?? '')} onChangeText={next => update(key, next)} maxLength={maxLength} keyboardType={keyboardType}
         readOnly={disabled} />)}
+      {!slots && item.frequency !== 'daily' ? <Text style={styles.muted}>Use a duration in whole weeks.</Text> : null}
       <Toggle label="Available for new bookings" value={item.active} disabled={disabled} onChange={next => update('active', next)} />
+      {!slots ? <Toggle label="Show in the Plans tab" value={item.listed} disabled={disabled}
+        onChange={next => update('listed', next)} /> : null}
       {!savedItem ? <StoreButton label={`Remove unsaved ${noun}`} tone="light" disabled={disabled} onPress={() => {
         setValue(items => items.filter((_, position) => position !== index));
         setIndex(null);
@@ -117,6 +128,10 @@ export default function StoreSettingsEditor({ section }) {
       <Input label="Reward window (days)" keyboardType="number-pad" maxLength={2}
         value={String(value.days)} onChangeText={next => update('days', next)} readOnly={disabled} />
       <Text style={styles.muted}>Enter 0 coins to pause referral rewards.</Text>
+    </View> : null}
+    {value !== null && section === 'pricing' ? <View style={styles.panel}>
+      {coinLimits.map(([key, label]) => <Input key={key} label={label} keyboardType="number-pad" maxLength={7}
+        value={String(value[key])} onChangeText={next => update(key, next)} readOnly={disabled} />)}
     </View> : null}
     <Feedback {...feedback} />
     <View style={styles.actions}>

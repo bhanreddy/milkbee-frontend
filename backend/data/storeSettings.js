@@ -1,6 +1,6 @@
 const { pool } = require('../config/supabase');
 const demo = require('./storage');
-const { catalog } = require('./subscriptionPlans');
+const { catalog, deliveryDays } = require('./subscriptionPlans');
 
 const defaults = {
   home: {
@@ -34,16 +34,25 @@ const defaults = {
     { id: 'dawn', name: 'Dawn', start: '05:30', end: '07:00', active: true },
     { id: 'morning', name: 'Morning', start: '07:00', end: '08:30', active: true }
   ],
-  plans: catalog.filter(plan => plan.frequency === 'daily')
-    .map(({ id, name, days, schedule }) => ({ id, name, days, schedule, active: true })),
+  plans: catalog.map(({ id, name, days, schedule, frequency }) => ({
+    id, name, days, schedule, frequency, active: true, listed: frequency === 'daily', pricePerLitre: null
+  })),
+  pricing: { subscriptionCoins: 50, trialCoins: 20, shopCoins: 20 },
   referral: { amount: 5, days: 10 }
 };
 
 function settingsFrom(farmstead) {
   const saved = farmstead?.storefront;
+  const plans = saved?.plans;
   return {
     ...defaults, ...saved,
     home: { ...defaults.home, ...saved?.home },
+    plans: plans ? [
+      ...plans.map(plan => ({ frequency: 'daily', listed: true, pricePerLitre: null, ...plan })),
+      // Earlier saved settings contained only the plans shown on the storefront.
+      ...defaults.plans.filter(plan => !plan.listed && !plans.some(savedPlan => savedPlan.id === plan.id))
+    ] : defaults.plans,
+    pricing: { ...defaults.pricing, ...saved?.pricing },
     referral: { ...defaults.referral, ...saved?.referral }
   };
 }
@@ -75,10 +84,15 @@ function slotName(id, farmstead) {
   return `${start.slice(-2) === end.slice(-2) ? start.slice(0, -3) : start}–${end}`;
 }
 
-function bookablePlans(farmstead) {
-  return settingsFrom(farmstead).plans.filter(plan => plan.active).map(({ active, ...plan }) => ({
-    ...plan, frequency: 'daily', weekdays: [0, 1, 2, 3, 4, 5, 6], deliveryCount: plan.days
-  }));
+function bookablePlans(farmstead, { includeUnlisted = false } = {}) {
+  return settingsFrom(farmstead).plans.filter(plan => plan.active && (includeUnlisted || plan.listed))
+    .map(({ active, listed, ...plan }) => {
+      const weekdays = deliveryDays[plan.frequency];
+      const deliveryCount = plan.days * weekdays.length / 7;
+      const frequency = { daily: 'Daily', weekdays: 'Weekdays', weekends: 'Weekends' }[plan.frequency];
+      const schedule = plan.schedule || `${frequency} · ${deliveryCount} ${deliveryCount === 1 ? 'delivery' : 'deliveries'}`;
+      return { ...plan, weekdays, deliveryCount, schedule };
+    });
 }
 
 module.exports = { defaults, settingsFrom, readFarmstead, readSettings, activeSlots, slotName, bookablePlans };

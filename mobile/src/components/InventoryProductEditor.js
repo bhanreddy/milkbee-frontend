@@ -12,7 +12,7 @@ export const publicationChoices = [
 ];
 const units = [['g', 'Grams'], ['kg', 'Kilograms'], ['ml', 'Millilitres'], ['l', 'Litres'], ['piece', 'Pieces'], ['pack', 'Packs'], ['custom', 'Custom']];
 const stockChoices = [['', 'Automatic'], ['available', 'Available'], ['limited_stock', 'Limited stock'], ['sold_out', 'Sold out']];
-const stages = ['Product details', 'Packs and inventory', 'Availability and merchandising', 'Review and publish'];
+const stages = ['Product details', 'Prices, packs and stock', 'Availability and merchandising', 'Review and publish'];
 const productFields = [
   ['name', 'Product name', 120], ['source', 'Verified farm or producer', 160], ['teaser', 'Short description', 220],
   ['description', 'Detailed description', 6000, true], ['attributes', 'Product attributes', 1000, true],
@@ -32,6 +32,9 @@ export function ProductPreview({ product }) {
     <Photo uri={product.images?.find(Boolean) || product.image} style={{ height: 180, borderRadius: 10 }} />
     <SectionHeading title={product.name || 'Unnamed product'} detail={(product.status || product.publication).replaceAll('_', ' ')} />
     {product.teaser ? <Text style={styles.muted}>{product.teaser}</Text> : null}
+    {product.legacyMilk && product.legacyPrice ? <Text style={styles.heading}>
+      {money(product.legacyPrice)} / litre · Trial {money(product.trialPrice === '' ? product.legacyPrice : product.trialPrice ?? product.legacyPrice)} / litre
+    </Text> : null}
     {product.variants.map((pack, index) => <Text key={pack.id || index} style={styles.heading}>
       {pack.label || 'Unnamed pack'} · {pack.price ? money(pack.price) : 'Price required'}
     </Text>)}
@@ -104,8 +107,13 @@ export default function InventoryProductEditor({ product, categories, products, 
         onPress={() => update('images', [...record.images, ''])} />
     </View>}
     {stage === 1 && <View style={styles.panel}>
-      {record.legacyMilk && <RecordInput record={record} update={update} field="legacyPrice" label="Milk price per litre (₹)"
-        keyboardType="decimal-pad" disabled={locked} />}
+      {record.legacyMilk ? <>
+        <RecordInput record={record} update={update} field="legacyPrice" label="Milk price per litre (₹)"
+          keyboardType="decimal-pad" disabled={locked} />
+        <RecordInput record={record} update={update} field="trialPrice" label="Trial price per litre (₹, optional)"
+          keyboardType="decimal-pad" disabled={locked} />
+        <Text style={styles.muted}>Leave the trial price blank to use the milk price.</Text>
+      </> : null}
       {record.variants.map((pack, index) => <View key={pack.id || index} style={styles.record}>
         <Text style={styles.heading}>{`Pack ${index + 1}`}</Text>
         {packFields.map(([field, label, keyboardType]) => <RecordInput key={field} record={pack} field={field} label={label}

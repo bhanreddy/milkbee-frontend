@@ -70,7 +70,7 @@ function formatted(row, admin) {
   };
   return admin ? {
     ...base, publication: row.publication_state, revision: row.revision, updatedAt: row.updated_at,
-    legacyPrice: row.legacy_milk ? Number(row.price) : null, stock: row.total_stock,
+    legacyPrice: row.legacy_milk ? Number(row.price) : null, trialPrice: row.details.trialPrice ?? null, stock: row.total_stock,
     variantCount: row.variant_count, attention: row.attention
   } : base;
 }

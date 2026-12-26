@@ -274,7 +274,8 @@ function MarketContent({ productId, initialVariant, initialView, initialQuery, i
   const about = [...new Set([selected?.description, selected?.source && 'Sourced from ' + selected.source,
     selected?.attributes, selected?.nutrition].filter(text => text && text !== selected.teaser))];
   const canAlert = selected?.notifyEnabled && ['coming_soon', 'sold_out'].includes(status);
-  const discount = redeem ? Math.min(20, coins, quote?.subtotal || 0) : 0;
+  const coinLimit = quote?.coinLimit ?? 0;
+  const discount = redeem ? Math.round(Math.max(0, Math.min(coinLimit, coins, quote?.subtotal ?? 0)) * 100) / 100 : 0;
   const hasAddress = Boolean(profile?.address && profile?.pincode && profile?.phone);
 
   const addToBasket = useCallback((product, pack, count = 1, { announce = true } = {}) => run(async () => {
@@ -310,7 +311,7 @@ function MarketContent({ productId, initialVariant, initialView, initialQuery, i
     if (!quote || quote.issues.length) throw new Error('Review the latest stock and pricing.');
     try {
       const result = await api.bookMarket({
-        lines: linesFor(items), date, redeemCoins: redeem,
+        lines: linesFor(items), date, redeemCoins: discount > 0,
         expectedSubtotal: quote.subtotal, expectedDiscount: discount
       });
       await change(() => []);
@@ -320,7 +321,7 @@ function MarketContent({ productId, initialVariant, initialView, initialQuery, i
     } catch (failure) {
       if (failure.status === 409) {
         setPriced(null);
-        await refreshQuote(items).catch(() => {});
+        await Promise.all([refreshQuote(items).catch(() => {}), refreshUser().catch(() => {})]);
       }
       throw failure;
     }
@@ -633,7 +634,7 @@ function MarketContent({ productId, initialVariant, initialView, initialQuery, i
                       </View>
                       <FormInput style={[styles.input, typography.body]} value={date} onChangeText={changeDeliveryDate} maxLength={10}
                         accessibilityLabel="Custom delivery date, year month day" placeholder="YYYY-MM-DD" />
-                      {coins > 0 ? (
+                      {coins > 0 && coinLimit > 0 ? (
                         <Button title={redeem ? 'Remove Gold Coin discount' : 'Apply Gold Coins'} quiet onPress={() => setRedeem(!redeem)} />
                       ) : null}
                       <View style={styles.totals}>

@@ -41,4 +41,4 @@ function describeSubscription(sub, today) {
   };
 }
 
-module.exports = { catalog, weekday, matchesDay, describeSubscription };
+module.exports = { catalog, deliveryDays, weekday, matchesDay, describeSubscription };

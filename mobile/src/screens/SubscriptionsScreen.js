@@ -55,8 +55,8 @@ function BookingFeedback({ children }) {
 export default function SubscriptionsScreen() {
   const { selection, product, plan, quantity } = useLocalSearchParams();
   return <SubscriptionBuilder key={JSON.stringify([selection, product, plan, quantity])}
-    initialProduct={typeof product === 'string' && product ? product : 'a2-cow'}
-    initialPlan={typeof plan === 'string' && plan ? plan : 'weekly'} initialQuantity={Number(quantity)} />;
+    initialProduct={typeof product === 'string' ? product : null}
+    initialPlan={typeof plan === 'string' ? plan : null} initialQuantity={Number(quantity)} />;
 }
 
 function SubscriptionBuilder({ initialProduct, initialPlan, initialQuantity }) {
@@ -133,8 +133,9 @@ function SubscriptionBuilder({ initialProduct, initialPlan, initialQuantity }) {
   const pinError = /^[1-9]\d{5}$/.test(pin.trim()) ? '' : 'Enter a 6-digit PIN code starting with 1–9.';
   const phoneError = /^[6-9]\d{9}$/.test(phone.trim()) ? '' : 'Enter a valid 10-digit mobile number.';
   const coinBalance = Math.max(0, coins ?? 0);
-  const subtotal = roundMoney((product?.price ?? 0) * quantity * (model?.deliveryCount ?? 0));
-  const discount = redeemCoins && canOrder ? roundMoney(Math.min(subtotal, coinBalance, 50)) : 0;
+  const coinLimit = windows.pricing?.subscriptionCoins ?? 0;
+  const subtotal = roundMoney((model?.pricePerLitre ?? product?.price ?? 0) * quantity * (model?.deliveryCount ?? 0));
+  const discount = redeemCoins && canOrder ? roundMoney(Math.min(subtotal, coinBalance, coinLimit)) : 0;
   const total = roundMoney(subtotal - discount);
   const deliveryStep = step === 1;
   const feedback = bookingError ? <BookingFeedback>{bookingError}</BookingFeedback> : null;
@@ -173,15 +174,20 @@ function SubscriptionBuilder({ initialProduct, initialPlan, initialQuantity }) {
     setSubmitting(true);
     try {
       const result = await api.createSubscription({ product: product.id, plan: model.id, quantity, startDate,
+        days: model.days, frequency: model.frequency, expectedSubtotal: subtotal, expectedDiscount: discount,
         deliverySlot: windows.selected.id, bottlePref: bottle, name, address, city, phone, pincode: pin, redeemCoins: discount > 0 });
       if (result.success) {
         const subscription = result.subscription;
         moveFocus.current = true;
-        setReceipt({ date: subscription.firstDeliveryDate || subscription.startDate, name: model.name,
+        setReceipt({ date: subscription.firstDeliveryDate || subscription.startDate, name: subscription.planName || model.name,
           milk: product.name, quantity, total: subscription.total });
         void refreshUser().catch(() => {});
       }
     } catch (error) {
+      if (error.status === 409) {
+        await Promise.all([loadCatalog(), windows.retry(), refreshUser().catch(() => {})]);
+        setStep(0);
+      }
       setBookingError(error.message || 'Could not schedule the subscription. Try again.');
     } finally {
       orderPending.current = false;
@@ -244,7 +250,7 @@ function SubscriptionBuilder({ initialProduct, initialPlan, initialQuantity }) {
                   customDate, toggleCustomDate: () => setCustomDate(value => !value), error: attempted && dateError }}
                 windows={windows} changeSlot={setSlot} bottlePref={bottle} changeBottle={setBottle} canOrder={canOrder}
                 fields={fields} markAddressPosition={event => { addressPosition.current = event.nativeEvent.layout.y; }}
-                coinBalance={coinBalance} coinDiscount={discount} redeemCoins={redeemCoins} changeCoins={setRedeemCoins}
+                coinBalance={coinBalance} coinLimit={coinLimit} coinDiscount={discount} redeemCoins={redeemCoins} changeCoins={setRedeemCoins}
                 disabled={submitting} compact={compact} twoColumns={twoColumns} />
               {!wide ? <SubscriptionSummary {...summary} /> : null}
             </> : <SubscriptionSetup plans={catalog.plans} model={model} selectPlan={setPlan} products={catalog.products}
