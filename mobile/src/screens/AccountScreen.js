@@ -1,6 +1,7 @@
 // mobile/src/screens/AccountScreen.js
 import React, { useState } from 'react';
 import {
+  Platform,
   View,
   Text,
   StyleSheet,
@@ -40,6 +41,7 @@ export default function AccountScreen() {
   // Form states
   const [deliverySlot, setDeliverySlot] = useProfileField(profile, 'deliverySlot', 'dawn');
   const windows = useDeliveryWindows(deliverySlot);
+  const referralDescription = referralOffer(windows.referral);
   const [bottlePref, setBottlePref] = useProfileField(profile, 'bottlePref', 'glass');
   const [silentDrop, setSilentDrop] = useProfileField(profile, 'silentDrop', false);
   const [address, setAddress] = useProfileField(profile, 'address', '');
@@ -157,28 +159,25 @@ export default function AccountScreen() {
 
         </View>
 
-        {/* Referral Sharing Banner */}
-        {referralCode ? <View style={styles.card}>
-          <View style={styles.cardTitleRow}>
-            <Ionicons name="people" size={18} color={Colors.amberDark} />
-            <Text style={styles.cardHeading}>Refer a friend</Text>
+        {referralCode ? <View style={[styles.card, styles.referralCard]}>
+          <View style={styles.referralIntro}>
+            <View style={styles.referralHeadingRow}>
+              <Ionicons name="people" size={18} color={Colors.amberDark} />
+              <Text accessibilityRole="header" style={[styles.cardHeading, styles.referralHeading]}>Refer a friend</Text>
+            </View>
+            {referralDescription ? <Text style={styles.referralDescription}>{referralDescription}</Text> : null}
           </View>
-          <Text style={styles.cardDesc}>
-            {referralOffer(windows.referral)}
-          </Text>
 
           <View style={styles.codeBox}>
             <Text style={styles.codeLabel}>Referral code</Text>
-            <Text style={styles.codeVal}>{referralCode}</Text>
+            <Text selectable textBreakStrategy="simple" style={styles.codeVal}>{referralCode}</Text>
           </View>
 
-          <TouchableOpacity style={styles.simBtn} onPress={() => shareReferral(referralCode, setReferralFeedback)}>
-            <Text style={styles.simBtnText}>Share referral link</Text>
-          </TouchableOpacity>
-          {referralFeedback ? <Text selectable accessibilityLiveRegion="polite" style={styles.feedback}>{referralFeedback}</Text> : null}
-          {demo && <TouchableOpacity style={styles.simBtn} onPress={handleSimulateReferral}>
-            <Text style={styles.simBtnText}>Try a demo referral reward</Text>
-          </TouchableOpacity>}
+          <StoreButton label="Share referral link" icon="share-social-outline"
+            onPress={() => shareReferral(referralCode, setReferralFeedback)} />
+          {referralFeedback ? <Text selectable accessibilityLiveRegion="polite" textBreakStrategy="simple"
+            style={[styles.feedback, styles.referralFeedback]}>{referralFeedback}</Text> : null}
+          {demo ? <StoreButton label="Try a demo referral reward" tone="light" onPress={handleSimulateReferral} /> : null}
         </View> : null}
 
         {/* Delivery Preferences Form */}
@@ -448,46 +447,17 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginBottom: 12,
   },
-  codeBox: {
-    backgroundColor: Colors.surfaceSubtle,
-    borderRadius: 10,
-    padding: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
-    marginBottom: 10,
-  },
-  codeLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: Colors.textSecondary,
-    letterSpacing: 1,
-  },
-  codeVal: {
-    alignSelf: 'stretch',
-    textAlign: 'center',
-    fontSize: 16,
-    fontWeight: '800',
-    color: Colors.primary,
-    letterSpacing: 0.5,
-    marginTop: 2,
-  },
-  simBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: Colors.surfaceSubtle,
-    borderWidth: 1,
-    borderColor: Colors.surfaceBorder,
-    paddingVertical: 10,
-    borderRadius: 8,
-  },
-  simBtnText: {
-    fontSize: 11.5,
-    fontWeight: '700',
-    color: Colors.primary,
-  },
+  referralCard: { gap: 12 },
+  referralIntro: { gap: 6 },
+  referralHeadingRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  referralHeading: { flexShrink: 1 },
+  referralDescription: { fontSize: 14, lineHeight: 20, color: Colors.textSecondary },
+  codeBox: { gap: 4, backgroundColor: Colors.white, borderRadius: 10, padding: 12,
+    borderWidth: 1, borderColor: Colors.amberBorder },
+  codeLabel: { fontSize: 12, fontWeight: '700', color: Colors.textSecondary },
+  codeVal: { fontSize: 16, lineHeight: 23, fontWeight: '800', color: Colors.primary,
+    ...Platform.select({ web: { wordBreak: 'break-all' } }) },
+  referralFeedback: { marginTop: 0 },
   fieldLabel: {
     fontSize: 9,
     fontWeight: '800',
