@@ -9,8 +9,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import PrivacyLinks from '../components/PrivacyLinks';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { Colors } from '../theme/colors';
 import { HomeColors, useHomeType } from '../theme/homeDesign';
-import { IconButton, Photo, money } from '../components/Storefront';
+import { IconButton, Photo, StoreTabHeader, money } from '../components/Storefront';
 import PurityLabModal from '../components/PurityLabModal';
 import GoldCoinsModal from '../components/GoldCoinsModal';
 import HomeDetailSheet from '../components/HomeDetailSheet';
@@ -282,24 +283,26 @@ export default function HomeScreen() {
   const product = sheet?.product;
 
   return <View style={[styles.screen, { paddingLeft: insets.left, paddingRight: insets.right }]}>
-    {focused ? <StatusBar style="dark" /> : null}
-    <View style={[styles.header, { paddingTop: insets.top + 7, paddingHorizontal: padding }]}>
-      <View style={styles.brand}>
-        <Image source={require('../../public/assets/milkbee-logo.png')} style={styles.logo} accessible={false} />
-        <Text style={[styles.wordmark, type.display, wide && styles.wordmarkWide]} numberOfLines={1}>MilkBee</Text>
+    {focused ? <StatusBar style="light" /> : null}
+    <StoreTabHeader insets={insets}>
+      <View style={[styles.header, { paddingHorizontal: padding }]}>
+        <View style={styles.brand}>
+          <Image source={require('../../public/assets/milkbee-logo.png')} style={styles.logo} accessible={false} />
+          <Text style={[styles.wordmark, type.display, wide && styles.wordmarkWide]} numberOfLines={1}>MilkBee</Text>
+        </View>
+        <View style={styles.headerActions}>
+          <Pressable accessibilityRole="button" accessibilityLabel={canOrder ? `${coinsLabel}, ${coins} available` : coinsLabel}
+            onPress={openCoins} style={({ pressed }) => [styles.coins, pressed && styles.pressed]}>
+            <Ionicons name="medal-outline" size={18} color={HomeColors.onGold} />
+            <Text style={[styles.coinsLabel, type.strong]}>{coinsLabel}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Account" onPress={() => router.navigate('/account')}
+            style={({ pressed }) => [styles.account, pressed && styles.pressed]}>
+            <Ionicons name="person-circle-outline" size={23} color={Colors.textLight} />
+          </Pressable>
+        </View>
       </View>
-      <View style={styles.headerActions}>
-        <Pressable accessibilityRole="button" accessibilityLabel={canOrder ? `${coinsLabel}, ${coins} available` : coinsLabel}
-          onPress={openCoins} style={({ pressed }) => [styles.coins, pressed && styles.pressed]}>
-          <Ionicons name="medal-outline" size={18} color={HomeColors.onGold} />
-          <Text style={[styles.coinsLabel, type.strong]}>{coinsLabel}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Account" onPress={() => router.navigate('/account')}
-          style={({ pressed }) => [styles.account, pressed && styles.pressed]}>
-          <Ionicons name="person-circle-outline" size={23} color={HomeColors.ink} />
-        </Pressable>
-      </View>
-    </View>
+    </StoreTabHeader>
 
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} scrollEventThrottle={32}
       onLayout={event => { shelf.current.height = event.nativeEvent.layout.height; revealShelf(); }}
@@ -431,14 +434,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between', alignItems: 'center', gap: 4 },
   brand: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 5 },
   logo: { width: 29, height: 29, borderRadius: 6 },
-  wordmark: { flexShrink: 1, color: HomeColors.ink, fontSize: 23, letterSpacing: -0.9 },
+  wordmark: { flexShrink: 1, color: Colors.textLight, fontSize: 23, letterSpacing: -0.9 },
   wordmarkWide: { fontSize: 27 },
   headerActions: { flexShrink: 1, flexDirection: 'row', gap: 2, alignItems: 'center' },
   coins: { flexShrink: 1, minHeight: 44, paddingHorizontal: 9, paddingVertical: 6,
     flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 30, backgroundColor: HomeColors.gold },
   coinsLabel: { color: HomeColors.onGold, fontSize: 12, flexShrink: 1 },
   account: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  content: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingBottom: 16, gap: 17 },
+  content: { width: '100%', maxWidth: 880, alignSelf: 'center', paddingTop: 8, paddingBottom: 16, gap: 17 },
   deliveryCheck: { gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: HomeColors.line, backgroundColor: HomeColors.card },
   deliveryRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   deliveryTitle: { flexDirection: 'row', alignItems: 'center', gap: 6 },

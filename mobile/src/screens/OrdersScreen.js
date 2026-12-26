@@ -8,9 +8,10 @@ import { api } from '../api/client';
 import DeliveryGoals from '../components/DeliveryGoals';
 import DeliveryTracking from '../components/DeliveryTracking';
 import { OneTimeOrderCard, OrderButton, OrderStatus, SubscriptionHistoryCard } from '../components/OrderCards';
-import { deliveryLabel } from '../components/Storefront';
+import { StoreTabHeader, deliveryLabel } from '../components/Storefront';
 import VacationModal from '../components/VacationModal';
 import { useAuth } from '../context/AuthContext';
+import { Colors } from '../theme/colors';
 import { HomeColors as C, useHomeType } from '../theme/homeDesign';
 import { Alert } from '../utils/alerts';
 import { addDeliveryDays, deliveryDate } from '../utils/dates';
@@ -242,8 +243,8 @@ function OrdersContent({ account }) {
   }
 
   return <View style={[styles.screen, { paddingLeft: insets.left, paddingRight: insets.right }]}>
-    {focused ? <StatusBar style="dark" /> : null}
-    <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
+    {focused ? <StatusBar style="light" /> : null}
+    <StoreTabHeader insets={insets} topGap={6}>
       <View style={styles.headerInner}>
         <View style={styles.headerIcon}><Ionicons name="receipt-outline" size={21} color={C.forest} aria-hidden accessible={false} /></View>
         <Text accessibilityRole="header" style={[styles.title, type.display]}>Orders</Text>
@@ -256,7 +257,7 @@ function OrdersContent({ account }) {
           <Text style={[styles.tabText, type.strong, section === id && styles.activeTabText]}>{title}</Text>
         </Pressable>)}
       </View> : null}
-    </View>
+    </StoreTabHeader>
     {!canOrder ? <View style={styles.guest}>
       {accountLoading ? <ActivityIndicator accessibilityLabel="Loading orders" color={C.forest} /> : <View style={styles.empty}>
         <View style={styles.emptyIcon}><Ionicons name="receipt-outline" size={23} color={C.forest} aria-hidden accessible={false} /></View>
@@ -312,11 +313,10 @@ function OrdersContent({ account }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.paper },
-  header: { backgroundColor: C.paper, borderBottomWidth: 1, borderColor: C.line },
   headerInner: { width: '100%', maxWidth, alignSelf: 'center', flexDirection: 'row', alignItems: 'center',
     gap: 9, paddingHorizontal: 13, paddingBottom: 6, minHeight: 49 },
   headerIcon: { width: 39, height: 39, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: C.sage },
-  title: { flex: 1, color: C.ink, fontSize: 26, letterSpacing: -0.65 },
+  title: { flex: 1, color: Colors.textLight, fontSize: 26, letterSpacing: -0.65 },
   sectionTabs: { width: '100%', maxWidth, alignSelf: 'center', flexDirection: 'row', gap: 6, paddingHorizontal: 13, paddingBottom: 8 },
   tab: { flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 11,
     paddingHorizontal: 4, paddingVertical: 5, borderColor: C.line, backgroundColor: C.card },

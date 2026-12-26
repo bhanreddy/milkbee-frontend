@@ -8,8 +8,9 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { api } from '../api/client';
 import { useDeliveryWindows } from '../components/DeliveryWindows';
 import { PlanButton, SubscriptionDelivery, SubscriptionSetup, SubscriptionSummary } from '../components/SubscriptionForm';
-import { deliveryLabel, money } from '../components/Storefront';
+import { StoreTabHeader, deliveryLabel, money } from '../components/Storefront';
 import { useAuth } from '../context/AuthContext';
+import { Colors } from '../theme/colors';
 import { HomeColors as C, useHomeType } from '../theme/homeDesign';
 import { addDeliveryDays, deliveryDate } from '../utils/dates';
 import { motionRange, useEntrance, useHomeMotion } from '../utils/homeMotion';
@@ -210,14 +211,14 @@ function SubscriptionBuilder({ initialProduct, initialPlan, initialQuantity }) {
 
   return <KeyboardAvoidingView style={[styles.screen, { paddingLeft: insets.left, paddingRight: insets.right }]}
     behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    {focused ? <StatusBar style="dark" /> : null}
-    <View style={[styles.header, { paddingTop: insets.top + 6 }]}>
+    {focused ? <StatusBar style="light" /> : null}
+    <StoreTabHeader insets={insets} topGap={6}>
       <View style={styles.headerInner}>
         <View style={styles.headerIcon}><Ionicons name="calendar-outline" size={21} color={C.forest} accessible={false} /></View>
         <Text accessibilityRole="header" style={[styles.title, type.display]}>Milk plans</Text>
       </View>
       {!receipt && canConfigure ? <PlanProgress step={step} disabled={submitting} onBack={() => openStep(0)} /> : null}
-    </View>
+    </StoreTabHeader>
     {receipt ? <ScrollView contentContainerStyle={styles.receiptBody}>
       <View style={styles.receiptCard}>
         <View style={styles.receiptIcon}><Ionicons name="checkmark-circle" size={38} color={C.forest} accessible={false} /></View>
@@ -288,11 +289,10 @@ function PlanStage({ motion, children }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.paper },
-  header: { borderBottomWidth: 1, borderColor: C.line, backgroundColor: C.card },
   headerInner: { width: '100%', maxWidth: maximumWidth, alignSelf: 'center', flexDirection: 'row',
     alignItems: 'center', paddingHorizontal: 14, paddingBottom: 6, gap: 9, minHeight: 48 },
   headerIcon: { borderRadius: 10, width: 39, height: 39, alignItems: 'center', justifyContent: 'center', backgroundColor: C.sage },
-  title: { color: C.ink, fontSize: 26, letterSpacing: -0.7, flexShrink: 1 },
+  title: { color: Colors.textLight, fontSize: 26, letterSpacing: -0.7, flexShrink: 1 },
   steps: { width: '100%', maxWidth: maximumWidth, alignSelf: 'center', flexDirection: 'row', paddingHorizontal: 14,
     paddingVertical: 7, gap: 8 },
   step: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', minHeight: 44, padding: 7,

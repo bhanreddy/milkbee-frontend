@@ -13,18 +13,18 @@ import { motionRange, useEntrance, useHomeMotion } from '../utils/homeMotion';
 import ProductReviews from '../components/ProductReviews';
 import ShopFilters, { ShopButton as Button, shopDepartments, shopFilters, shopSorts } from '../components/ShopFilters';
 import ShopProductCard from '../components/ShopProductCard';
-import { Photo, buyable, deliveryLabel, money } from '../components/Storefront';
+import { Photo, StoreTabHeader, buyable, deliveryLabel, money } from '../components/Storefront';
 import { linesFor, useBasket } from '../context/BasketContext';
 
 const labels = { available: 'Available', limited_stock: 'Limited stock', coming_soon: 'Coming soon', sold_out: 'Sold out' };
 const pageSize = 16;
 const shopWidth = 1080;
 
-function ActionIcon({ icon, label, onPress, disabled, count }) {
+function ActionIcon({ icon, label, onPress, disabled, count, color = HomeColors.forest }) {
   const type = useHomeType();
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}
     disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.actionIcon, (disabled || pressed) && styles.pressed]}>
-    <Ionicons name={icon} size={21} color={HomeColors.forest} />
+    <Ionicons name={icon} size={21} color={color} />
     {count > 0 ? <Text style={[styles.actionCount, type.strong]}>{count > 99 ? '99+' : count}</Text> : null}
   </Pressable>;
 }
@@ -391,18 +391,21 @@ function MarketContent({ productId, initialVariant, initialView, initialQuery, i
 
   return (
     <View style={[styles.screen, { paddingLeft: insets.left, paddingRight: insets.right }]}>
-      {focused ? <StatusBar style="dark" /> : null}
-      <View style={[styles.topBar, { paddingTop: insets.top + 7, paddingHorizontal: padding }]}>
-        {hasHistory ? <ActionIcon icon="arrow-back" label="Back" onPress={back} /> :
-          <View style={styles.headerMark}><Ionicons name={tab === 'basket' ? 'bag-handle-outline' : 'storefront-outline'} size={21} color={HomeColors.forest} /></View>}
-        <View style={styles.grow}>
-          <Text accessibilityRole={tab === 'product' ? undefined : 'header'} style={[styles.headerTitle, typography.display]}>{heading}</Text>
-          {tab === 'basket' && count ? <Text style={[styles.small, typography.body]}>{count} {count === 1 ? 'pack' : 'packs'}</Text> : null}
+      {focused ? <StatusBar style="light" /> : null}
+      <StoreTabHeader insets={insets}>
+        <View style={[styles.topBar, { paddingHorizontal: padding }]}>
+          {hasHistory ? <ActionIcon icon="arrow-back" label="Back" onPress={back} color={Colors.textLight} /> :
+            <View style={styles.headerMark}><Ionicons name={tab === 'basket' ? 'bag-handle-outline' : 'storefront-outline'} size={21} color={HomeColors.forest} /></View>}
+          <View style={styles.grow}>
+            <Text accessibilityRole={tab === 'product' ? undefined : 'header'} style={[styles.headerTitle, typography.display]}>{heading}</Text>
+            {tab === 'basket' && count ? <Text style={[styles.headerCount, typography.body]}>{count} {count === 1 ? 'pack' : 'packs'}</Text> : null}
+          </View>
+          {tab === 'catalog' && authStatus?.mode === 'supabase' ? <ActionIcon icon="notifications-outline" label="Shop alerts"
+            disabled={busy} onPress={showAlerts} color={Colors.textLight} /> : null}
+          {tab !== 'basket' ? <ActionIcon icon="bag-handle-outline" label={count ? `Cart, ${count} ${count === 1 ? 'pack' : 'packs'}` : 'Cart'}
+            count={count} disabled={busy || !basketReady} onPress={openBasket} color={Colors.textLight} /> : null}
         </View>
-        {tab === 'catalog' && authStatus?.mode === 'supabase' ? <ActionIcon icon="notifications-outline" label="Shop alerts" disabled={busy} onPress={showAlerts} /> : null}
-        {tab !== 'basket' ? <ActionIcon icon="bag-handle-outline" label={count ? `Cart, ${count} ${count === 1 ? 'pack' : 'packs'}` : 'Cart'}
-          count={count} disabled={busy || !basketReady} onPress={openBasket} /> : null}
-      </View>
+      </StoreTabHeader>
       {error ? <Text accessibilityRole="alert" style={[styles.feedback, styles.error, typography.body]}>{error}</Text> : null}
       {notice ? <View accessibilityLiveRegion="polite" style={[styles.feedback, styles.notice]}>
         <Ionicons name="checkmark-circle-outline" color={HomeColors.forest} size={19} />
@@ -703,16 +706,16 @@ function MarketContent({ productId, initialVariant, initialView, initialQuery, i
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: HomeColors.paper },
-  topBar: { width: '100%', maxWidth: shopWidth, alignSelf: 'center', minHeight: 54, paddingBottom: 7,
+  topBar: { width: '100%', maxWidth: shopWidth, alignSelf: 'center', minHeight: 47, paddingBottom: 7,
     flexDirection: 'row', alignItems: 'center', gap: 8 },
   headerMark: { width: 38, height: 38, borderRadius: 11, backgroundColor: HomeColors.sage, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { color: HomeColors.ink, fontSize: 25, lineHeight: 30, letterSpacing: -0.9 },
-  small: { color: HomeColors.muted, fontSize: 11 },
+  headerTitle: { color: Colors.textLight, fontSize: 25, lineHeight: 30, letterSpacing: -0.9 },
+  headerCount: { color: Colors.textLightMuted, fontSize: 11 },
   actionIcon: { width: 44, height: 44, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   actionCount: { position: 'absolute', top: 1, right: 1, minWidth: 18, paddingHorizontal: 4, borderRadius: 9,
     backgroundColor: HomeColors.gold, color: HomeColors.onGold, fontSize: 10, lineHeight: 17, textAlign: 'center' },
   toolbar: { borderBottomWidth: 1, borderBottomColor: HomeColors.line },
-  toolbarContent: { width: '100%', maxWidth: shopWidth, alignSelf: 'center', gap: 8, paddingTop: 1, paddingBottom: 9 },
+  toolbarContent: { width: '100%', maxWidth: shopWidth, alignSelf: 'center', gap: 8, paddingTop: 8, paddingBottom: 9 },
   searchRow: { flexDirection: 'row', alignItems: 'stretch', gap: 7 },
   searchContainer: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center',
     backgroundColor: HomeColors.card, borderColor: HomeColors.line, borderWidth: 1, borderRadius: 11 },

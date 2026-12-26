@@ -71,6 +71,13 @@ export function SectionHeading({ title, detail, action, onPress }) {
   </View>;
 }
 
+export function StoreTabHeader({ children, insets, topGap = 7 }) {
+  return <View style={[styles.headerFrame, {
+    marginLeft: -insets.left, marginRight: -insets.right,
+    paddingLeft: insets.left, paddingRight: insets.right, paddingTop: insets.top + topGap
+  }]}>{children}</View>;
+}
+
 export function ScreenHeader({ title, subtitle, icon, onBack, action, children }) {
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();

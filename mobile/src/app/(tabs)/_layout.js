@@ -34,7 +34,7 @@ export default function StoreTabs() {
         tabBarLabelStyle: [styles.label, fontsLoaded && styles.labelFont],
         tabBarItemStyle: styles.item,
         tabBarActiveTintColor: HomeColors.ink,
-        tabBarInactiveTintColor: HomeColors.muted,
+        tabBarInactiveTintColor: Colors.textLight,
         tabBarActiveBackgroundColor: HomeColors.sage,
       }}>
         {destinations.map(([name, title, icon]) => <Tabs.Screen key={name} name={name} options={{
@@ -54,7 +54,7 @@ export default function StoreTabs() {
 }
 
 const styles = StyleSheet.create({
-  bar: { backgroundColor: HomeColors.card, borderTopColor: HomeColors.line, paddingTop: 5 },
+  bar: { backgroundColor: Colors.primaryDark, borderTopColor: Colors.goldLine, paddingTop: 5 },
   item: { paddingBottom: 2, borderRadius: 9, overflow: 'hidden', marginHorizontal: 2 },
   label: { fontSize: 11, fontWeight: '600' },
   labelFont: { fontFamily: 'InstrumentSans_500Medium', fontWeight: '400' },
